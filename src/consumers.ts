@@ -1,0 +1,246 @@
+/**
+ * Which consumers the card shows and what it knows of each: the power sensors from the configured areas and entities, the
+ * switch that turns each, and from the recorder's hourly means the last 24 hours, the energy they add up to, the draw at
+ * night and whether a day stands out. Energy comes from the power's own statistics, never from an energy sensor's, as
+ * some plugs report energy that their own power doesn't add up to.
+ */
+import { DEFAULT_IDLE_BELOW, DEFAULT_TOP_COUNT, HISTORY_DAYS, NIGHT_HOURS, UNUSUAL_MIN_KWH, UNUSUAL_RATIO } from "./const";
+import type { HassEntity, HomeAssistant, StatisticRow } from "./hass";
+import type { ItemConfig, PowerConsumersCardConfig } from "./types";
+
+const HOUR_MS = 3_600_000;
+
+export interface Consumer {
+    entity: string;
+    name: string;
+    icon?: string;
+    area?: string;
+    areaName?: string;
+    /** Watts now, or null while the sensor is unavailable. */
+    power: number | null;
+    /** The switch or light the row's toggle turns, if any. */
+    switch?: string;
+    alwaysOn: boolean;
+    running?: string;
+    /** Its place in the configuration, for the fixed order. */
+    order: number;
+}
+
+const WATTS: Record<string, number> = { mW: 0.001, W: 1, kW: 1000, MW: 1_000_000 };
+
+/** Whether a state is a power sensor the card can read: device class power in a unit it knows. */
+export function isPowerSensor(state: HassEntity | undefined): boolean {
+    return (
+        !!state &&
+        state.entity_id.startsWith("sensor.") &&
+        state.attributes.device_class === "power" &&
+        String(state.attributes.unit_of_measurement) in WATTS
+    );
+}
+
+/** A power sensor's reading in watts, or null when it has none. */
+export function watts(state: HassEntity | undefined): number | null {
+    if (!state) return null;
+    const value = parseFloat(state.state);
+    const factor = WATTS[String(state.attributes.unit_of_measurement)];
+    return Number.isFinite(value) && factor ? value * factor : null;
+}
+
+/** The area an entity is in: its own, or its device's. */
+export function areaOf(hass: HomeAssistant, entity: string): string | undefined {
+    const entry = hass.entities?.[entity];
+    if (entry?.area_id) return entry.area_id;
+    const device = entry?.device_id ? hass.devices?.[entry.device_id] : undefined;
+    return device?.area_id ?? undefined;
+}
+
+/**
+ * The switch that turns a power sensor's device: its switch or light that is no setting and has no name of its own, as the
+ * device's main switch has none. A light is taken only when there is no such switch, as a light made of a plug's switch
+ * sits on the same device. A device with several, such as a two-gang wall switch, has none the card could pick.
+ */
+export function switchOf(hass: HomeAssistant, entity: string): string | undefined {
+    const device = hass.entities?.[entity]?.device_id;
+    if (!device || !hass.entities) return undefined;
+    const main = Object.values(hass.entities).filter(
+        (entry) =>
+            entry?.device_id === device &&
+            /^(switch|light)\./.test(entry.entity_id) &&
+            !entry.entity_category &&
+            !entry.name &&
+            !entry.hidden,
+    );
+    const switches = main.filter((entry) => entry!.entity_id.startsWith("switch."));
+    const pick = switches.length ? switches : main;
+    return pick.length === 1 ? pick[0]!.entity_id : undefined;
+}
+
+/** The consumers the configuration names: its entities in their order, then each area's power sensors, less the excluded. */
+export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfig, name: (state: HassEntity) => string): Consumer[] {
+    const excluded = new Set(config.exclude ?? []);
+    const items = new Map<string, ItemConfig>();
+    for (const entry of config.entities ?? []) {
+        const item = typeof entry === "string" ? { entity: entry } : entry;
+        if (item?.entity && !items.has(item.entity)) items.set(item.entity, item);
+    }
+    const areas = config.areas ?? [];
+    if (areas.length) {
+        const inAreas = Object.values(hass.states)
+            .filter((state) => isPowerSensor(state) && !hass.entities?.[state!.entity_id]?.hidden)
+            .map((state) => ({ entity: state!.entity_id, area: areaOf(hass, state!.entity_id) }))
+            .filter((found) => found.area && areas.includes(found.area))
+            .sort((a, b) => areas.indexOf(a.area!) - areas.indexOf(b.area!) || a.entity.localeCompare(b.entity));
+        for (const found of inAreas) {
+            if (!items.has(found.entity)) items.set(found.entity, { entity: found.entity });
+        }
+    }
+    const consumers: Consumer[] = [];
+    for (const item of items.values()) {
+        const state = hass.states[item.entity];
+        if (excluded.has(item.entity) || !state) continue;
+        const area = areaOf(hass, item.entity);
+        consumers.push({
+            entity: item.entity,
+            name: item.name || name(state),
+            icon: item.icon,
+            area,
+            areaName: area ? (hass.areas?.[area]?.name ?? area) : undefined,
+            power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
+            switch: item.toggle === false ? undefined : (item.switch ?? switchOf(hass, item.entity)),
+            alwaysOn: item.always_on === true,
+            running: item.running,
+            order: consumers.length,
+        });
+    }
+    return consumers;
+}
+
+/** The start of the hour a moment is in, in milliseconds. */
+export function hourStart(ms: number): number {
+    const date = new Date(ms);
+    date.setMinutes(0, 0, 0);
+    return date.getTime();
+}
+
+/** Hourly means by their hour's start, from the recorder's rows. */
+export function hourlyOf(rows: StatisticRow[] | undefined): Map<number, number> {
+    const hours = new Map<number, number>();
+    for (const row of rows ?? []) {
+        if (typeof row.mean === "number" && Number.isFinite(row.mean)) hours.set(row.start, row.mean);
+    }
+    return hours;
+}
+
+/**
+ * The 24 hours up to now, oldest first: 23 hours' means from the recorder and the hour under way as its reading now, as the
+ * recorder writes an hour's mean only once it has ended. An hour with no mean counts as nothing drawn.
+ */
+export function lastDay(hours: Map<number, number>, now: number, live: number | null): number[] {
+    const current = hourStart(now);
+    const values: number[] = [];
+    for (let i = 23; i >= 1; i--) values.push(hours.get(current - i * HOUR_MS) ?? 0);
+    values.push(live ?? 0);
+    return values;
+}
+
+/** The energy of the last 24 hours in kWh, the hour under way counted for as much of it as has passed. */
+export function lastDayEnergy(day: number[], now: number): number {
+    const passed = (now - hourStart(now)) / HOUR_MS;
+    const full = day.slice(0, -1).reduce((sum, value) => sum + value, 0);
+    return (full + (day[day.length - 1] ?? 0) * passed) / 1000;
+}
+
+/**
+ * What a consumer draws even at night: the lowest hourly mean of each night's quiet hours, and of those nights the
+ * middle one, so one night away or one night of laundry doesn't decide it. Undefined without a night to go by.
+ */
+export function baseline(hours: Map<number, number>, now: number): number | undefined {
+    const nights: number[] = [];
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    for (let day = 0; day < HISTORY_DAYS; day++) {
+        const midnight = new Date(today);
+        midnight.setDate(today.getDate() - day);
+        // The recorder has a mean only for an hour that has ended, so a night still under way counts its hours so far.
+        const values = NIGHT_HOURS.map((hour) => {
+            const at = new Date(midnight);
+            at.setHours(hour);
+            return hours.get(at.getTime());
+        }).filter((value): value is number => value !== undefined);
+        if (values.length) nights.push(Math.min(...values));
+    }
+    if (!nights.length) return undefined;
+    nights.sort((a, b) => a - b);
+    return nights[Math.floor((nights.length - 1) / 2)];
+}
+
+/**
+ * Whether the last 24 hours stand out from the days before: their energy against the average of the full days in the
+ * history, as a ratio, when both the ratio and the difference are large enough to matter. Undefined when they don't.
+ */
+export function unusual(hours: Map<number, number>, now: number, lastDayKwh: number): number | undefined {
+    const end = hourStart(now) - 23 * HOUR_MS;
+    const days: number[] = [];
+    for (let day = 1; day <= HISTORY_DAYS - 1; day++) {
+        let sum = 0;
+        let counted = 0;
+        for (let hour = 0; hour < 24; hour++) {
+            const value = hours.get(end - day * 24 * HOUR_MS + hour * HOUR_MS);
+            if (value !== undefined) {
+                sum += value;
+                counted++;
+            }
+        }
+        if (counted >= 20) days.push(sum / 1000);
+    }
+    if (days.length < 3) return undefined;
+    const average = days.reduce((a, b) => a + b, 0) / days.length;
+    if (Math.abs(lastDayKwh - average) < UNUSUAL_MIN_KWH || average <= 0) return undefined;
+    const ratio = lastDayKwh / average;
+    return ratio >= UNUSUAL_RATIO || ratio <= 1 / UNUSUAL_RATIO ? ratio : undefined;
+}
+
+/** The consumers in the order shown: by their draw now, the unavailable last, or as configured. */
+export function sorted(consumers: Consumer[], config: PowerConsumersCardConfig): Consumer[] {
+    if (config.sort === "fixed") return [...consumers].sort((a, b) => a.order - b.order);
+    return [...consumers].sort((a, b) => (b.power ?? -1) - (a.power ?? -1) || a.order - b.order);
+}
+
+/** The idle threshold in watts. */
+export function idleBelow(config: PowerConsumersCardConfig): number {
+    return typeof config.idle_below === "number" && config.idle_below >= 0 ? config.idle_below : DEFAULT_IDLE_BELOW;
+}
+
+/**
+ * The consumers shown and those behind the line under them: all, the top ones by the configured count, or with the idle ones
+ * folded. An unavailable consumer is never idle, so it stays in view.
+ */
+export function split(consumers: Consumer[], config: PowerConsumersCardConfig): { shown: Consumer[]; rest: Consumer[] } {
+    if (config.show === "top") {
+        const count = typeof config.count === "number" && config.count > 0 ? Math.floor(config.count) : DEFAULT_TOP_COUNT;
+        return { shown: consumers.slice(0, count), rest: consumers.slice(count) };
+    }
+    if (config.show === "fold") {
+        const below = idleBelow(config);
+        const idle = (c: Consumer) => c.power !== null && c.power < below;
+        return { shown: consumers.filter((c) => !idle(c)), rest: consumers.filter(idle) };
+    }
+    return { shown: consumers, rest: [] };
+}
+
+/** The consumers by area, in the order of their first consumer, those in no area last. */
+export function byArea(consumers: Consumer[]): { area?: string; name?: string; consumers: Consumer[] }[] {
+    const groups = new Map<string, { area?: string; name?: string; consumers: Consumer[] }>();
+    for (const consumer of consumers) {
+        const key = consumer.area ?? "";
+        if (!groups.has(key)) groups.set(key, { area: consumer.area, name: consumer.areaName, consumers: [] });
+        groups.get(key)!.consumers.push(consumer);
+    }
+    const list = [...groups.values()];
+    return [...list.filter((g) => g.area), ...list.filter((g) => !g.area)];
+}
+
+/** Watts added up, the unavailable counting as nothing. */
+export function totalPower(consumers: Consumer[]): number {
+    return consumers.reduce((sum, consumer) => sum + (consumer.power ?? 0), 0);
+}

@@ -1,0 +1,254 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { baseline, consumersOf, hourStart, lastDay, lastDayEnergy, split, sorted, switchOf, unusual, watts } from "../src/consumers";
+import type { Consumer } from "../src/consumers";
+import type { HassEntity, HomeAssistant } from "../src/hass";
+
+const HOUR = 3_600_000;
+
+function power(entity_id: string, state: string, unit = "W"): HassEntity {
+    return {
+        entity_id,
+        state,
+        last_changed: "",
+        attributes: { device_class: "power", unit_of_measurement: unit, friendly_name: entity_id },
+    };
+}
+
+function plain(entity_id: string, state = "on"): HassEntity {
+    return { entity_id, state, last_changed: "", attributes: {} };
+}
+
+/** A home of made-up devices: a plug with a setting switch beside its main one, a two-gang wall switch and a lamp plug. */
+function home(): HomeAssistant {
+    const states = [
+        power("sensor.kettle_power", "1800"),
+        plain("switch.kettle"),
+        plain("switch.kettle_child_lock", "off"),
+        power("sensor.wall_power", "4"),
+        plain("switch.wall_left"),
+        plain("switch.wall_right"),
+        power("sensor.lamp_power", "0.005", "kW"),
+        plain("switch.lamp_plug"),
+        plain("light.lamp"),
+        power("sensor.tv_power", "unavailable"),
+        power("sensor.grid_power", "2.5", "kW"),
+    ];
+    return {
+        states: Object.fromEntries(states.map((s) => [s.entity_id, s])),
+        entities: {
+            "sensor.kettle_power": { entity_id: "sensor.kettle_power", device_id: "kettle", name: "Power" },
+            "switch.kettle": { entity_id: "switch.kettle", device_id: "kettle" },
+            "switch.kettle_child_lock": {
+                entity_id: "switch.kettle_child_lock",
+                device_id: "kettle",
+                entity_category: "config",
+                name: "Lock",
+            },
+            "sensor.wall_power": { entity_id: "sensor.wall_power", device_id: "wall", name: "Power" },
+            "switch.wall_left": { entity_id: "switch.wall_left", device_id: "wall", name: "Left" },
+            "switch.wall_right": { entity_id: "switch.wall_right", device_id: "wall", name: "Right" },
+            "sensor.lamp_power": { entity_id: "sensor.lamp_power", device_id: "lamp", name: "Power" },
+            "switch.lamp_plug": { entity_id: "switch.lamp_plug", device_id: "lamp" },
+            "light.lamp": { entity_id: "light.lamp", device_id: "lamp" },
+            "sensor.tv_power": { entity_id: "sensor.tv_power", area_id: "living", name: "Power" },
+            "sensor.grid_power": { entity_id: "sensor.grid_power", name: "Grid" },
+        },
+        devices: {
+            kettle: { id: "kettle", name: "Kettle", name_by_user: null, area_id: "kitchen" },
+            wall: { id: "wall", name: "Wall switch", name_by_user: null, area_id: "hall" },
+            lamp: { id: "lamp", name: "Lamp", name_by_user: null, area_id: "living" },
+        },
+        areas: {
+            kitchen: { area_id: "kitchen", name: "Kitchen" },
+            hall: { area_id: "hall", name: "Hall" },
+            living: { area_id: "living", name: "Living room" },
+        },
+        callService: async () => undefined,
+        callWS: async <T>() => ({}) as T,
+    };
+}
+
+const name = (state: HassEntity) => state.entity_id;
+
+describe("switchOf", () => {
+    it("takes the device's main switch, not a setting", () => {
+        expect(switchOf(home(), "sensor.kettle_power")).toBe("switch.kettle");
+    });
+
+    it("finds none on a two-gang switch, whose switches have names of their own", () => {
+        expect(switchOf(home(), "sensor.wall_power")).toBeUndefined();
+    });
+
+    it("takes the plug's switch over a light made of it", () => {
+        expect(switchOf(home(), "sensor.lamp_power")).toBe("switch.lamp_plug");
+    });
+
+    it("finds none for a sensor without a device", () => {
+        expect(switchOf(home(), "sensor.tv_power")).toBeUndefined();
+    });
+});
+
+describe("watts", () => {
+    it("converts kilowatts", () => {
+        expect(watts(power("sensor.x", "2.5", "kW"))).toBe(2500);
+    });
+
+    it("gives null for a state that isn't a number", () => {
+        expect(watts(power("sensor.x", "unavailable"))).toBeNull();
+    });
+});
+
+describe("consumersOf", () => {
+    it("takes the areas' power sensors, by the device's area or the entity's own, in the areas' order", () => {
+        const found = consumersOf(home(), { type: "x", areas: ["living", "kitchen"] }, name).map((c) => c.entity);
+        expect(found).toEqual(["sensor.lamp_power", "sensor.tv_power", "sensor.kettle_power"]);
+    });
+
+    it("puts single entities first, in their order, and leaves out the excluded", () => {
+        const found = consumersOf(
+            home(),
+            {
+                type: "x",
+                entities: ["sensor.grid_power", { entity: "sensor.wall_power", name: "Hall lights" }],
+                areas: ["living"],
+                exclude: ["sensor.tv_power"],
+            },
+            name,
+        );
+        expect(found.map((c) => c.entity)).toEqual(["sensor.grid_power", "sensor.wall_power", "sensor.lamp_power"]);
+        expect(found[1]!.name).toBe("Hall lights");
+    });
+
+    it("keeps an unavailable consumer, with no power", () => {
+        const tv = consumersOf(home(), { type: "x", areas: ["living"] }, name).find((c) => c.entity === "sensor.tv_power");
+        expect(tv?.power).toBeNull();
+    });
+
+    it("drops the switch of a consumer whose toggle is turned off", () => {
+        const [kettle] = consumersOf(home(), { type: "x", entities: [{ entity: "sensor.kettle_power", toggle: false }] }, name);
+        expect(kettle!.switch).toBeUndefined();
+    });
+});
+
+describe("the last 24 hours", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 10, 30, 12, 30));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("ends with the reading now, after 23 hours of means, an hour without one counting as nothing", () => {
+        const now = Date.now();
+        const hours = new Map([
+            [hourStart(now) - HOUR, 100],
+            [hourStart(now) - 23 * HOUR, 50],
+        ]);
+        const day = lastDay(hours, now, 300);
+        expect(day).toHaveLength(24);
+        expect(day[0]).toBe(50);
+        expect(day[21]).toBe(0);
+        expect(day[22]).toBe(100);
+        expect(day[23]).toBe(300);
+    });
+
+    it("counts the hour under way for as much of it as has passed", () => {
+        const day = [...Array(23).fill(1000), 1000];
+        // 23 kWh from the full hours and half of the last at 30 minutes past.
+        expect(lastDayEnergy(day, Date.now())).toBeCloseTo(23.5);
+    });
+});
+
+describe("baseline", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    /** Night hours for the days back from today, each night given its lowest mean. */
+    function nights(lowest: number[]): Map<number, number> {
+        const hours = new Map<number, number>();
+        lowest.forEach((low, day) => {
+            for (const [hour, value] of [
+                [2, low + 5],
+                [3, low],
+                [4, low + 2],
+            ] as const) {
+                hours.set(new Date(2026, 10, 30 - day, hour).getTime(), value);
+            }
+        });
+        return hours;
+    }
+
+    it("takes the middle of the nights' lowest means, so one odd night doesn't decide", () => {
+        expect(baseline(nights([20, 21, 400, 19, 22]), Date.now())).toBe(21);
+    });
+
+    it("has none without a night", () => {
+        expect(baseline(new Map(), Date.now())).toBeUndefined();
+    });
+});
+
+describe("unusual", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    /** Six days before the last 24 hours, each drawing a steady number of watts. */
+    function days(watts: number): Map<number, number> {
+        const now = Date.now();
+        const end = hourStart(now) - 23 * HOUR;
+        const hours = new Map<number, number>();
+        for (let h = 1; h <= 6 * 24; h++) hours.set(end - h * HOUR, watts);
+        return hours;
+    }
+
+    it("flags a day of twice the usual energy", () => {
+        // 100 W a day is 2.4 kWh, and 4.8 kWh is twice that.
+        expect(unusual(days(100), Date.now(), 4.8)).toBeCloseTo(2);
+    });
+
+    it("flags a day of much less", () => {
+        expect(unusual(days(100), Date.now(), 1)).toBeCloseTo(1 / 2.4);
+    });
+
+    it("leaves an ordinary day alone", () => {
+        expect(unusual(days(100), Date.now(), 2.6)).toBeUndefined();
+    });
+
+    it("leaves alone a small consumer's large ratio of a few watt-hours", () => {
+        expect(unusual(days(1), Date.now(), 0.05)).toBeUndefined();
+    });
+
+    it("says nothing without enough days to compare with", () => {
+        expect(unusual(new Map(), Date.now(), 5)).toBeUndefined();
+    });
+});
+
+describe("sorting and splitting", () => {
+    const c = (entity: string, power: number | null, order: number): Consumer => ({ entity, name: entity, power, alwaysOn: false, order });
+    const list = [c("a", 5, 0), c("b", 500, 1), c("c", null, 2), c("d", 40, 3)];
+
+    it("sorts by power now, the unavailable last", () => {
+        expect(sorted(list, { type: "x" }).map((x) => x.entity)).toEqual(["b", "d", "a", "c"]);
+    });
+
+    it("keeps the configured order when asked", () => {
+        expect(sorted(list, { type: "x", sort: "fixed" }).map((x) => x.entity)).toEqual(["a", "b", "c", "d"]);
+    });
+
+    it("folds the idle ones but never an unavailable one", () => {
+        const { shown, rest } = split(sorted(list, { type: "x" }), { type: "x", show: "fold" });
+        expect(shown.map((x) => x.entity)).toEqual(["b", "d", "c"]);
+        expect(rest.map((x) => x.entity)).toEqual(["a"]);
+    });
+
+    it("shows the top ones by count", () => {
+        const { shown, rest } = split(sorted(list, { type: "x" }), { type: "x", show: "top", count: 2 });
+        expect(shown.map((x) => x.entity)).toEqual(["b", "d"]);
+        expect(rest).toHaveLength(2);
+    });
+});

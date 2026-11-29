@@ -1,0 +1,47 @@
+import type { ScrollIndicatorConfig } from "./fade";
+import type { RowStepConfig } from "./rows";
+
+/** One consumer named in the configuration, by its power sensor, with what the card can't work out by itself. */
+export interface ItemConfig {
+    entity: string;
+    name?: string;
+    icon?: string;
+    /** The switch or light the row's toggle turns, when the device's own isn't the one or there is none. */
+    switch?: string;
+    /** False keeps the row's toggle away even when the card shows toggles. */
+    toggle?: boolean;
+    /** Runs all the time by design, such as a fridge, so the baseline leaves it out. */
+    always_on?: boolean;
+    /** A binary sensor that is on while the appliance runs, for the devices extra. */
+    running?: string;
+}
+
+export type ShowMode = "all" | "top" | "fold";
+export type SortMode = "power" | "fixed";
+export type RowStyle = "bar" | "blocks";
+export type RoomsMode = "pills" | "tiles" | "none";
+export type Extra = "devices" | "baseline" | "share" | "alerts";
+export type ExtrasPosition = "below" | "tabs";
+
+export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicatorConfig {
+    type: string;
+    title?: string;
+    /** Every power sensor in these areas, its own or its device's, so new devices come along by themselves. */
+    areas?: string[];
+    /** Power sensors added one by one, or with settings of their own. */
+    entities?: (string | ItemConfig)[];
+    exclude?: string[];
+    show?: ShowMode;
+    count?: number;
+    idle_below?: number;
+    sort?: SortMode;
+    row_style?: RowStyle;
+    group_by_area?: boolean;
+    toggles?: boolean;
+    rooms?: RoomsMode;
+    chart?: boolean;
+    /** The whole home's power, such as a meter reader's, which the chart and the header compare the consumers with. */
+    house_total?: string;
+    extras?: Extra[];
+    extras_position?: ExtrasPosition;
+}
