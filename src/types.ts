@@ -53,6 +53,8 @@ export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicator
     house_total?: string;
     extras?: Extra[];
     extras_position?: ExtrasPosition;
+    /** The tab open at first with the extras in tabs, the consumers' or an extra's. */
+    default_tab?: "consumers" | Extra;
     /** Watts every consumer's line of the last 24 hours reaches its top at, at the least, unless it sets its own. */
     chart_max?: number;
     /** Whether the night-time draw counts the consumers marked always on. */

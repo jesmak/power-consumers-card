@@ -18,8 +18,10 @@ export interface Consumer {
     areaName?: string;
     /** Watts now, or null while the sensor is unavailable. */
     power: number | null;
-    /** The switch or light the row's toggle turns, if any. */
+    /** The switch or light that turns it, if any, whose state the row's icon shows. */
     switch?: string;
+    /** Whether the row's icon may turn the switch, false where the configuration keeps it from that. */
+    toggle: boolean;
     alwaysOn: boolean;
     running?: string;
     /** Whether the alerts extra looks at it. */
@@ -123,6 +125,12 @@ export function switchOf(hass: HomeAssistant, entity: string): string | undefine
     return pick.length === 1 ? pick[0]!.entity_id : undefined;
 }
 
+/** A power sensor's name as the card shows it by default: its device's, or its own without a device. */
+export function deviceName(hass: HomeAssistant, state: HassEntity): string {
+    if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) return hass.formatEntityName(state, [{ type: "device" }]);
+    return String(state.attributes.friendly_name ?? state.entity_id);
+}
+
 /** The consumers the configuration names: its entities in their order, then each area's power sensors, less the excluded. */
 export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfig, name: (state: HassEntity) => string): Consumer[] {
     const excluded = new Set(config.exclude ?? []);
@@ -147,15 +155,17 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
         const state = hass.states[item.entity];
         if (excluded.has(item.entity) || !state) continue;
         const area = areaOf(hass, item.entity);
+        const areaName = area ? (hass.areas?.[area]?.name ?? area) : undefined;
         const washdata = washdataOf(hass, item.entity, item.washdata);
         consumers.push({
             entity: item.entity,
             name: item.name || name(state),
             icon: item.icon,
             area,
-            areaName: area ? (hass.areas?.[area]?.name ?? area) : undefined,
+            areaName,
             power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
-            switch: item.toggle === false ? undefined : (item.switch ?? switchOf(hass, item.entity)),
+            switch: item.switch ?? switchOf(hass, item.entity),
+            toggle: item.toggle !== false,
             alwaysOn: item.always_on === true,
             running: item.running ?? washdata?.running,
             alerts: item.alerts !== false,

@@ -140,9 +140,10 @@ describe("consumersOf", () => {
         expect(tv?.power).toBeNull();
     });
 
-    it("drops the switch of a consumer whose toggle is turned off", () => {
+    it("keeps the switch of a consumer whose toggle is turned off, for its state, but not to turn it", () => {
         const [kettle] = consumersOf(home(), { type: "x", entities: [{ entity: "sensor.kettle_power", toggle: false }] }, name);
-        expect(kettle!.switch).toBeUndefined();
+        expect(kettle!.switch).toBe("switch.kettle");
+        expect(kettle!.toggle).toBe(false);
     });
 });
 
@@ -153,6 +154,7 @@ describe("consumers measured inside another", () => {
         power: 0,
         alwaysOn: false,
         alerts: true,
+        toggle: true,
         order: 0,
         inside,
     });
@@ -334,6 +336,7 @@ describe("sorting and splitting", () => {
         power,
         alwaysOn: false,
         alerts: true,
+        toggle: true,
         order,
     });
     const list = [c("a", 5, 0), c("b", 500, 1), c("c", null, 2), c("d", 40, 3)];

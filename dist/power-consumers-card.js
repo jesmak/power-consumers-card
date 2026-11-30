@@ -770,6 +770,10 @@ function switchOf(hass, entity) {
   const pick = switches.length ? switches : main;
   return pick.length === 1 ? pick[0].entity_id : void 0;
 }
+function deviceName(hass, state) {
+  if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) return hass.formatEntityName(state, [{ type: "device" }]);
+  return String(state.attributes.friendly_name ?? state.entity_id);
+}
 function consumersOf(hass, config, name) {
   const excluded = new Set(config.exclude ?? []);
   const items = /* @__PURE__ */ new Map();
@@ -789,15 +793,17 @@ function consumersOf(hass, config, name) {
     const state = hass.states[item.entity];
     if (excluded.has(item.entity) || !state) continue;
     const area = areaOf(hass, item.entity);
+    const areaName = area ? hass.areas?.[area]?.name ?? area : void 0;
     const washdata = washdataOf(hass, item.entity, item.washdata);
     consumers.push({
       entity: item.entity,
       name: item.name || name(state),
       icon: item.icon,
       area,
-      areaName: area ? hass.areas?.[area]?.name ?? area : void 0,
+      areaName,
       power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
-      switch: item.toggle === false ? void 0 : item.switch ?? switchOf(hass, item.entity),
+      switch: item.switch ?? switchOf(hass, item.entity),
+      toggle: item.toggle !== false,
       alwaysOn: item.always_on === true,
       running: item.running ?? washdata?.running,
       alerts: item.alerts !== false,
@@ -1083,9 +1089,9 @@ var en_default = {
     invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
     consumers: "Consumers",
     active: "{count} drawing",
-    home_share: "home {home}, of which these {share} %",
+    home_share: "total {home}, of which these {share} %",
     chart_consumers: "These consumers",
-    chart_home: "Whole home",
+    chart_home: "Total consumption",
     all: "All",
     no_area: "No area",
     no_consumers: "No power sensors match the card's settings.",
@@ -1102,15 +1108,15 @@ var en_default = {
   extras: {
     devices: "Appliances",
     baseline: "At night",
-    share: "Share of home",
+    share: "Distribution",
     alerts: "Worth a look",
     devices_none: "No consumer has a running sensor.",
     running_since: "Running, started {time}",
     idle_since: "Stopped {time}",
     no_history: "Not enough history yet.",
-    baseline_year: "drawn all night, about {energy} a year",
-    share_needs_total: "Set the whole home's power in the card's settings.",
-    share_of: "{mine} of {home} in the last 24 hours",
+    baseline_year: "the average draw at night, about {energy} a year",
+    share_needs_total: "Set the total consumption's power sensor in the card's settings.",
+    share_of: "{mine} of the total {home} in the last 24 hours",
     others: "Others",
     more_than_usual: "{percent} % more than usual",
     less_than_usual: "{percent} % less than usual",
@@ -1120,10 +1126,19 @@ var en_default = {
     title: "Title",
     areas: "Areas",
     areas_helper: "Every power sensor in these areas. New devices come along by themselves.",
-    entities: "Single consumers",
-    item_entity: "Power sensor",
-    item_entity_helper: "Any sensor that measures power",
+    consumers: "Consumers",
+    consumers_none: "Add an area or a consumer.",
+    consumer_add: "Add a consumer from outside the areas",
+    consumer_edited: "edited",
+    consumer_single: "added on its own",
+    consumer_hidden: "hidden",
+    consumer_inside: "in the socket {name}",
+    consumer_hide: "Hide",
+    consumer_show: "Show",
+    consumer_remove: "Remove",
+    consumer_reset: "Back to defaults",
     item_name: "Name",
+    item_name_default: "Default: {name}",
     item_name_helper: "Instead of the device's name",
     item_icon: "Icon",
     item_icon_helper: "Instead of the switch's or the sensor's icon",
@@ -1143,8 +1158,6 @@ var en_default = {
     item_chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
     item_inside: "Measured through a socket",
     item_inside_helper: "The power sensor of the socket whose reading already holds this one's draw. The consumer shows under it, and its draw isn't counted twice.",
-    exclude: "Leave out",
-    exclude_helper: "Power sensors from the areas that aren't shown",
     rows_section: "Rows",
     show: "Rows shown",
     show_all: "All",
@@ -1171,13 +1184,15 @@ var en_default = {
     rooms_tiles: "Tiles",
     rooms_none: "None",
     chart: "Chart of the last 24 hours",
-    house_total: "Whole home's power",
+    house_total: "Total consumption",
     house_total_helper: "Such as an electricity meter's, to compare the consumers with",
     extras_section: "Extras",
     extras: "Extras",
     extras_position: "Extras shown",
     extras_position_below: "Below the rows",
     extras_position_tabs: "In tabs",
+    default_tab: "Default view",
+    default_tab_helper: "The tab that is open when the card is opened",
     baseline_always_on: "Count always-on consumers at night",
     baseline_always_on_helper: "Whether the night-time draw includes the consumers marked always on",
     alert_types: "Worth a look shows",
@@ -1208,9 +1223,9 @@ var fi_default = {
     invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
     consumers: "Kuluttajat",
     active: "{count} k\xE4yt\xF6ss\xE4",
-    home_share: "koko koti {home}, joista n\xE4m\xE4 {share} %",
+    home_share: "kokonaiskulutus {home}, josta n\xE4m\xE4 {share} %",
     chart_consumers: "N\xE4m\xE4 kuluttajat",
-    chart_home: "Koko koti",
+    chart_home: "Kokonaiskulutus",
     all: "Kaikki",
     no_area: "Ei aluetta",
     no_consumers: "Kortin asetuksiin ei sovi yksik\xE4\xE4n tehoanturi.",
@@ -1227,15 +1242,15 @@ var fi_default = {
   extras: {
     devices: "Laitteet",
     baseline: "Y\xF6ll\xE4",
-    share: "Osuus kodista",
+    share: "Jakauma",
     alerts: "Huomioitavaa",
     devices_none: "Yhdell\xE4k\xE4\xE4n kuluttajalla ei ole k\xE4ynniss\xE4oloanturia.",
     running_since: "K\xE4ynniss\xE4, alkoi {time}",
     idle_since: "Pys\xE4htyi {time}",
     no_history: "Historiaa ei ole viel\xE4 tarpeeksi.",
-    baseline_year: "kuluu koko y\xF6n, noin {energy} vuodessa",
-    share_needs_total: "Aseta koko kodin teho kortin asetuksista.",
-    share_of: "{mine} kodin {home} kulutuksesta viimeisen vuorokauden aikana",
+    baseline_year: "keskikulutus y\xF6aikaan, noin {energy} vuodessa",
+    share_needs_total: "Aseta kokonaiskulutuksen tehoanturi kortin asetuksista.",
+    share_of: "{mine} kokonaiskulutuksesta {home} viimeisen vuorokauden aikana",
     others: "Muut",
     more_than_usual: "{percent} % tavallista enemm\xE4n",
     less_than_usual: "{percent} % tavallista v\xE4hemm\xE4n",
@@ -1245,10 +1260,19 @@ var fi_default = {
     title: "Otsikko",
     areas: "Alueet",
     areas_helper: "Kaikki n\xE4iden alueiden tehoanturit. Uudet laitteet tulevat mukaan itsest\xE4\xE4n.",
-    entities: "Yksitt\xE4iset kuluttajat",
-    item_entity: "Tehoanturi",
-    item_entity_helper: "Mik\xE4 tahansa tehoa mittaava anturi",
+    consumers: "Kuluttajat",
+    consumers_none: "Lis\xE4\xE4 alue tai kuluttaja.",
+    consumer_add: "Lis\xE4\xE4 kuluttaja alueiden ulkopuolelta",
+    consumer_edited: "muokattu",
+    consumer_single: "lis\xE4tty erikseen",
+    consumer_hidden: "piilotettu",
+    consumer_inside: "pistorasiassa {name}",
+    consumer_hide: "Piilota",
+    consumer_show: "N\xE4yt\xE4",
+    consumer_remove: "Poista",
+    consumer_reset: "Palauta oletuksiin",
     item_name: "Nimi",
+    item_name_default: "Oletus: {name}",
     item_name_helper: "Laitteen nimen sijaan",
     item_icon: "Kuvake",
     item_icon_helper: "Kytkimen tai anturin kuvakkeen sijaan",
@@ -1268,8 +1292,6 @@ var fi_default = {
     item_chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
     item_inside: "Mitattu pistorasian kautta",
     item_inside_helper: "Pistorasian tehoanturi, jonka mittaukseen t\xE4m\xE4n kulutus jo sis\xE4ltyy. Kuluttaja n\xE4kyy sen alla, eik\xE4 sen kulutusta lasketa kahteen kertaan.",
-    exclude: "J\xE4t\xE4 pois",
-    exclude_helper: "Alueiden tehoanturit, joita ei n\xE4ytet\xE4",
     rows_section: "Rivit",
     show: "N\xE4ytett\xE4v\xE4t rivit",
     show_all: "Kaikki",
@@ -1296,13 +1318,15 @@ var fi_default = {
     rooms_tiles: "Laatat",
     rooms_none: "Ei mit\xE4\xE4n",
     chart: "Viimeisen vuorokauden kaavio",
-    house_total: "Koko kodin teho",
+    house_total: "Kokonaiskulutus",
     house_total_helper: "Esimerkiksi s\xE4hk\xF6mittarin, johon kuluttajia verrataan",
     extras_section: "Lis\xE4osat",
     extras: "Lis\xE4osat",
     extras_position: "Lis\xE4osien paikka",
     extras_position_below: "Rivien alla",
     extras_position_tabs: "V\xE4lilehdill\xE4",
+    default_tab: "Oletusn\xE4kym\xE4",
+    default_tab_helper: "V\xE4lilehti, joka on auki, kun kortti avataan",
     baseline_always_on: "Laske aina p\xE4\xE4ll\xE4 olevat y\xF6kulutukseen",
     baseline_always_on_helper: "Lasketaanko aina p\xE4\xE4ll\xE4 oleviksi merkityt kuluttajat mukaan y\xF6kulutukseen",
     alert_types: "Huomioitavaa n\xE4ytt\xE4\xE4",
@@ -1460,42 +1484,29 @@ function tidyRowStep(config) {
 
 // src/editor.ts
 var POWER = { domain: "sensor", device_class: "power" };
+var TYPING_MS = 350;
+var ITEM_SCHEMA = [
+  { name: "name", selector: { text: {} } },
+  { name: "icon", selector: { icon: {} } },
+  { name: "inside", selector: { entity: { filter: POWER } } },
+  { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
+  { name: "toggle", selector: { boolean: {} } },
+  { name: "switch", selector: { entity: { filter: { domain: ["switch", "light"] } } } },
+  { name: "always_on", selector: { boolean: {} } },
+  { name: "alerts", selector: { boolean: {} } },
+  { name: "running", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+  { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } }
+];
+var TOP_SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  { name: "areas", selector: { area: { multiple: true, entity: POWER } } }
+];
 function schema(config, text) {
-  const field = (name, selector) => ({
-    label: text(`editor.${name}`),
-    description: text(`editor.${name}_helper`),
-    selector
-  });
   const choice = (name, values) => ({
     name,
     selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
   });
   return [
-    { name: "title", selector: { text: {} } },
-    { name: "areas", selector: { area: { multiple: true, entity: POWER } } },
-    {
-      name: "entities",
-      selector: {
-        object: {
-          multiple: true,
-          label_field: "entity",
-          fields: {
-            entity: field("item_entity", { entity: { filter: POWER } }),
-            name: field("item_name", { text: {} }),
-            icon: field("item_icon", { icon: {} }),
-            switch: field("item_switch", { entity: { filter: { domain: ["switch", "light"] } } }),
-            toggle: field("item_toggle", { boolean: {} }),
-            always_on: field("item_always_on", { boolean: {} }),
-            running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
-            alerts: field("item_alerts", { boolean: {} }),
-            washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
-            chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } }),
-            inside: field("item_inside", { entity: { filter: POWER } })
-          }
-        }
-      }
-    },
-    { name: "exclude", selector: { entity: { multiple: true, filter: POWER } } },
     {
       type: "expandable",
       name: "rows_section",
@@ -1537,6 +1548,22 @@ function schema(config, text) {
           }
         },
         choice("extras_position", ["below", "tabs"]),
+        ...config.extras_position === "tabs" ? [
+          {
+            name: "default_tab",
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: [...config.show === "none" ? [] : ["consumers"], ...config.extras ?? []].map(
+                  (value) => ({
+                    value,
+                    label: text(value === "consumers" ? "common.consumers" : `extras.${value}`)
+                  })
+                )
+              }
+            }
+          }
+        ] : [],
         { name: "baseline_always_on", selector: { boolean: {} } },
         {
           name: "alert_types",
@@ -1562,6 +1589,10 @@ var PowerConsumersCardEditor = class extends i4 {
     super(...arguments);
     this.config = { type: "custom:power-consumers-card" };
   }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.pending !== void 0) this.send();
+  }
   setConfig(config) {
     this.config = { ...config };
   }
@@ -1578,34 +1609,150 @@ var PowerConsumersCardEditor = class extends i4 {
       ...this.config,
       entities: (this.config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry)
     };
-    return b2`
-            <ha-form
+    const form = (schema2) => b2`<ha-form
                 .hass=${this.hass}
                 .data=${scrollIndicatorData(rowStepData(data), DEFAULT_SCROLL_INDICATOR)}
-                .schema=${schema(this.config, (key) => this.text(key))}
+                .schema=${schema2}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}
+            ></ha-form>`;
+    return b2`${form(TOP_SCHEMA)} ${this.consumers()} ${form(schema(this.config, (key) => this.text(key)))}`;
+  }
+  /**
+   * Every consumer the card finds, hidden ones greyed in their place, each opening its own settings under it. Settings are
+   * written for a consumer only once one differs from its default, so an area still brings its new devices by itself.
+   */
+  consumers() {
+    const hass = this.hass;
+    const config = this.config;
+    const items = (config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry);
+    const hidden = new Set(config.exclude ?? []);
+    const name = (state) => deviceName(hass, state);
+    const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
+    const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c5) => c5.entity);
+    const fromAreas = new Set(areaOrder);
+    const all = [
+      ...areaOrder.map((entity) => found.find((c5) => c5.entity === entity)).filter(Boolean),
+      ...found.filter((c5) => !fromAreas.has(c5.entity))
+    ];
+    const nested = new Set(found.flatMap((c5) => c5.children?.map((child) => child.entity) ?? []));
+    const row = (c5) => {
+      const item = items.find((i7) => i7.entity === c5.entity);
+      const single = !fromAreas.has(c5.entity);
+      const off = hidden.has(c5.entity);
+      const edited = item && Object.keys(item).length > 1;
+      const open = this.open === c5.entity && !off;
+      const where = off ? this.text("editor.consumer_hidden") : c5.inside && nested.has(c5.entity) ? this.format("editor.consumer_inside", { name: all.find((o6) => o6.entity === c5.inside)?.name ?? c5.inside }) : c5.areaName ?? "";
+      const watts2 = c5.power === null ? this.text("common.unavailable") : `${Math.round(c5.power * 10) / 10} W`;
+      return b2`<div class="consumer ${off ? "off" : ""} ${open ? "open" : ""}">
+                    <button class="pick" ?disabled=${off} @click=${() => this.open = open ? void 0 : c5.entity}>
+                        <span class="icon"
+                            ><ha-state-icon
+                                .hass=${hass}
+                                .stateObj=${hass.states[c5.switch ?? c5.entity]}
+                                .icon=${c5.icon ?? (c5.switch ? void 0 : "mdi:flash")}
+                            ></ha-state-icon
+                        ></span>
+                        <span class="text">
+                            <b
+                                >${c5.name}${edited ? b2`<span class="chip">${this.text("editor.consumer_edited")}</span>` : A}${single ? b2`<span class="chip single">${this.text("editor.consumer_single")}</span>` : A}</b
+                            >
+                            <small>${off ? where : [watts2, where].filter(Boolean).join(" \xB7 ")}</small>
+                        </span>
+                        ${off ? A : b2`<ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>`}
+                    </button>
+                    <button
+                        class="eye"
+                        title=${this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide")}
+                        @click=${() => single ? this.removeConsumer(c5.entity) : this.hide(c5.entity, !off)}
+                    >
+                        <ha-icon icon=${single ? "mdi:delete-outline" : off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>
+                    </button>
+                </div>
+                ${open ? this.itemForm(c5.entity, item, c5.name, single) : A}`;
+    };
+    return b2`<div class="consumers">
+            <div class="heading">${this.text("editor.consumers")}<span>${all.length - hidden.size} / ${all.length}</span></div>
+            ${all.length ? all.map(row) : b2`<div class="none">${this.text("editor.consumers_none")}</div>`}
+            <ha-form
+                class="add"
+                .hass=${hass}
+                .data=${{}}
+                .schema=${[{ name: "add", selector: { entity: { filter: POWER } } }]}
+                .computeLabel=${() => this.text("editor.consumer_add")}
+                @value-changed=${(event) => this.add(event.detail.value.add)}
             ></ha-form>
-        `;
+        </div>`;
+  }
+  /** A consumer's settings, its switches shown at their defaults when not set. */
+  itemForm(entity, item, shown, single) {
+    return b2`<div class="item-form">
+            <ha-form
+                .hass=${this.hass}
+                .data=${{ toggle: true, alerts: true, always_on: false, ...item }}
+                .schema=${ITEM_SCHEMA}
+                .computeLabel=${(entry) => this.text(`editor.item_${entry.name}`)}
+                .computeHelper=${(entry) => entry.name === "name" && !item?.name ? this.format("editor.item_name_default", { name: shown }) : this.helper(`item_${entry.name}`)}
+                @value-changed=${(event) => this.setItem({ ...event.detail.value, entity })}
+            ></ha-form>
+            ${item && Object.keys(item).length > 1 ? b2`<button class="reset" @click=${() => this.setItem({ entity }, !single)}>
+                          <ha-icon icon="mdi:restore"></ha-icon>${this.text("editor.consumer_reset")}
+                      </button>` : A}
+        </div>`;
+  }
+  /** Writes a consumer's settings, or with `drop` takes its entry out, as an area brings it anyway. */
+  setItem(item, drop = false) {
+    const entries = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== item.entity);
+    const { entity, ...settings } = item;
+    this.commit({ ...this.config, entities: drop ? entries : [...entries, { entity, ...settings }] }, entity, !drop);
+  }
+  hide(entity, hide) {
+    const exclude = (this.config.exclude ?? []).filter((e6) => e6 !== entity);
+    if (this.open === entity) this.open = void 0;
+    this.commit({ ...this.config, exclude: hide ? [...exclude, entity] : exclude });
+  }
+  removeConsumer(entity) {
+    const entities = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== entity);
+    if (this.open === entity) this.open = void 0;
+    this.commit({ ...this.config, entities, exclude: (this.config.exclude ?? []).filter((e6) => e6 !== entity) });
+  }
+  add(entity) {
+    if (!entity) return;
+    const known = (this.config.entities ?? []).some((entry) => (typeof entry === "string" ? entry : entry.entity) === entity);
+    this.commit({ ...this.config, entities: known ? this.config.entities : [...this.config.entities ?? [], entity] });
   }
   valueChanged(event) {
-    const config = tidyScrollIndicator(tidyRowStep({ ...event.detail.value }), DEFAULT_SCROLL_INDICATOR);
-    const empty = (value) => value === void 0 || value === null || String(value) === "" || Array.isArray(value) && value.length === 0;
+    this.commit({ ...event.detail.value, entities: this.config.entities, exclude: this.config.exclude }, void 0, true);
+  }
+  /** Tidies a configuration and hands it to Home Assistant, keeping the order of a consumer whose entry was rewritten. */
+  commit(value, rewritten, typed = false) {
+    if (rewritten) {
+      const before = (this.config.entities ?? []).findIndex(
+        (entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten
+      );
+      const entries = [...value.entities ?? []];
+      const now = entries.findIndex((entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten);
+      if (before >= 0 && now >= 0 && before !== now) entries.splice(before, 0, entries.splice(now, 1)[0]);
+      value = { ...value, entities: entries };
+    }
+    const config = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+    const empty = (value2) => value2 === void 0 || value2 === null || String(value2) === "" || Array.isArray(value2) && value2.length === 0;
     config.entities = (config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((item) => Boolean(item?.entity)).map((item) => {
       const defaultItem = { toggle: true, always_on: false, alerts: true };
       const kept = Object.fromEntries(
-        Object.entries(item).filter(([key, value]) => !empty(value) && defaultItem[key] !== value)
+        Object.entries(item).filter(([key, value2]) => !empty(value2) && defaultItem[key] !== value2)
       );
       return Object.keys(kept).length === 1 ? kept.entity : kept;
     });
     const defaults = { show: "all", sort: "power", row_style: "bar", rooms: "none", extras_position: "below" };
-    for (const [key, value] of Object.entries(defaults)) {
-      if (config[key] === value) delete config[key];
+    for (const [key, value2] of Object.entries(defaults)) {
+      if (config[key] === value2) delete config[key];
     }
     if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
     if (config.show !== "fold" || config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
     if (config.alert_types?.length === 3) delete config.alert_types;
+    if (config.extras_position !== "tabs") delete config.default_tab;
     for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) {
       if (config[key] === false) delete config[key];
     }
@@ -1613,7 +1760,18 @@ var PowerConsumersCardEditor = class extends i4 {
     for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max"]) {
       if (empty(config[key])) delete config[key];
     }
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+    this.config = config;
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
+    else this.send();
+  }
+  send() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
+  }
+  format(key, values) {
+    return Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), this.text(key));
   }
   text(key) {
     return translate(this.language(), key);
@@ -1627,12 +1785,148 @@ var PowerConsumersCardEditor = class extends i4 {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
   }
 };
+PowerConsumersCardEditor.styles = i`
+        .consumers {
+            margin: 16px 0;
+        }
+        .heading {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+        .heading span,
+        .none {
+            color: var(--secondary-text-color);
+            font-weight: 400;
+        }
+        .consumer {
+            display: flex;
+            align-items: center;
+            border-radius: 8px;
+        }
+        .consumer.open {
+            background: var(--secondary-background-color);
+            border-radius: 8px 8px 0 0;
+        }
+        .consumer.off .pick {
+            opacity: 0.45;
+        }
+        .consumer.off b {
+            text-decoration: line-through;
+        }
+        button {
+            font: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+            cursor: pointer;
+        }
+        .pick {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px;
+            text-align: left;
+            border-radius: 8px;
+        }
+        .pick:disabled {
+            cursor: default;
+        }
+        .consumer:not(.open) .pick:not(:disabled):hover {
+            background: var(--secondary-background-color);
+        }
+        .icon {
+            flex: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--secondary-background-color);
+            color: var(--state-icon-color);
+            --mdc-icon-size: 18px;
+            /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
+            line-height: 0;
+        }
+        .text {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .text b {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .text small {
+            color: var(--secondary-text-color);
+            font-size: 12px;
+        }
+        .chip {
+            margin-left: 6px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 400;
+            background: color-mix(in srgb, var(--primary-color) 20%, transparent);
+            color: var(--primary-color);
+        }
+        .chip.single {
+            background: color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent);
+            color: var(--warning-color, #ffa600);
+        }
+        .chev,
+        .eye {
+            color: var(--secondary-text-color);
+        }
+        .eye {
+            flex: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+        }
+        .eye:hover {
+            background: var(--secondary-background-color);
+            color: var(--primary-text-color);
+        }
+        .item-form {
+            background: var(--secondary-background-color);
+            border-radius: 0 0 8px 8px;
+            padding: 4px 12px 12px;
+            margin-bottom: 6px;
+        }
+        .reset {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            color: var(--primary-color);
+            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+            --mdc-icon-size: 18px;
+        }
+        .add {
+            display: block;
+            margin-top: 8px;
+        }
+    `;
 __decorateClass([
   n4({ attribute: false })
 ], PowerConsumersCardEditor.prototype, "hass", 2);
 __decorateClass([
   r5()
 ], PowerConsumersCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCardEditor.prototype, "open", 2);
 PowerConsumersCardEditor = __decorateClass([
   t3("power-consumers-card-editor")
 ], PowerConsumersCardEditor);
@@ -1786,7 +2080,6 @@ var PowerConsumersCard = class extends i4 {
   constructor() {
     super();
     this.open = false;
-    this.tab = "list";
     this.hours = /* @__PURE__ */ new Map();
     this.filled = 0;
     this.spare = 0;
@@ -1801,6 +2094,9 @@ var PowerConsumersCard = class extends i4 {
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     this.showAreas = false;
     this.watched = [];
+    this.hideTip = () => {
+      for (const part of this.renderRoot.querySelectorAll("ha-card > .tip, ha-card > .marker")) part.hidden = true;
+    };
     this.toggleRest = () => {
       this.open = !this.open;
       this.sliding = true;
@@ -1843,7 +2139,8 @@ var PowerConsumersCard = class extends i4 {
       [config.sort, ["power", "fixed"]],
       [config.row_style, ["bar", "blocks"]],
       [config.rooms, ["pills", "tiles", "none"]],
-      [config.extras_position, ["below", "tabs"]]
+      [config.extras_position, ["below", "tabs"]],
+      [config.default_tab, ["consumers", ...EXTRAS]]
     ];
     if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) {
       throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
@@ -1852,7 +2149,6 @@ var PowerConsumersCard = class extends i4 {
     if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
     if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
     this.config = { ...config };
-    this.fetchedFor = "";
   }
   getCardSize() {
     return heightCardSize(this.config ?? {}, 2 + Math.min(this.consumers.length, 8), this.minimumHeight());
@@ -1888,7 +2184,7 @@ var PowerConsumersCard = class extends i4 {
   }
   willUpdate() {
     if (!this.hass || !this.config) return;
-    this.consumers = consumersOf(this.hass, this.config, (state) => this.nameOf(state));
+    this.consumers = consumersOf(this.hass, this.config, (state) => deviceName(this.hass, state));
     const each = everyone(this.consumers);
     const extra = [this.config.house_total, ...each.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])].filter(
       Boolean
@@ -2003,7 +2299,8 @@ var PowerConsumersCard = class extends i4 {
     const tabs = config.extras_position === "tabs" && extras.length > 0;
     const listed = config.show !== "none";
     const keys = [...listed ? ["list"] : [], ...tabs ? extras : []];
-    const tab = tabs ? keys.includes(this.tab) ? this.tab : keys[0] : "list";
+    const preset = config.default_tab === "consumers" ? "list" : config.default_tab;
+    const tab = tabs ? [this.tab, preset].find((key) => key !== void 0 && keys.includes(key)) ?? keys[0] : "list";
     const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
     const held = Boolean(this.heightStyle());
     const roomsScroll = held && config.rooms === "tiles";
@@ -2025,7 +2322,7 @@ var PowerConsumersCard = class extends i4 {
             <div class="list">
                 <div class="list-body">
                     ${roomsScroll ? this.rooms(all) : A}
-                    ${tab === "list" ? listed ? this.list(inRoom, now) : A : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
+                    ${tab === "list" ? listed ? this.list(inRoom, now) : A : b2`<div class="extra-tab">${this.extra(tab, all, now, house)}</div>`}
                     ${!tabs && extras.length ? b2`<div class="extras">
                                   ${extras.map(
       (extra) => b2`<div class="extra">
@@ -2036,7 +2333,48 @@ var PowerConsumersCard = class extends i4 {
                               </div>` : A}
                 </div>
             </div>
+            <div class="marker" hidden></div>
+            <div class="tip" role="tooltip" hidden></div>
         </ha-card>`;
+  }
+  /**
+   * The popup over a chart of the last 24 hours: the hour nearest the pointer, what was drawn in it by `lines`, and a
+   * line down the chart at that hour with a dot on each of its lines, at `dots` down from the top as a share of its
+   * height. A line's hours are its points, a row of blocks' hours its cells. Drawn by hand, not with the redraw of the
+   * card, as it follows every movement of the mouse.
+   */
+  tip(event, lines, dots = () => [], cells = false) {
+    const card = this.renderRoot.querySelector("ha-card");
+    const tip = card?.querySelector(":scope > .tip");
+    const marker = card?.querySelector(":scope > .marker");
+    const chart = event.currentTarget;
+    if (!card || !tip || !marker || event.pointerType === "touch") return;
+    const box = chart.getBoundingClientRect();
+    const left = box.left + chart.clientLeft;
+    const width = chart.clientWidth || box.width;
+    const top = box.top + chart.clientTop;
+    const height = chart.clientHeight || box.height;
+    const at = (event.clientX - left) / width;
+    const index = Math.min(23, Math.max(0, cells ? Math.floor(at * 24) : Math.round(at * 23)));
+    const cardBox = card.getBoundingClientRect();
+    const x2 = left - cardBox.left + (cells ? (index + 0.5) / 24 * width : index / 23 * width);
+    marker.style.left = `${x2}px`;
+    marker.style.top = `${top - cardBox.top}px`;
+    marker.style.height = `${height}px`;
+    marker.replaceChildren(
+      document.createElement("span"),
+      ...dots(index).map((y3, i7) => Object.assign(document.createElement("b"), { className: i7 ? "second" : "", style: `top: ${y3}` }))
+    );
+    marker.hidden = false;
+    tip.replaceChildren(...lines(index).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x2))}px`;
+    tip.style.top = `${box.top - cardBox.top - 6}px`;
+  }
+  /** An hour of the last 24 by its place, the last being the hour under way. */
+  hourLabel(now, index) {
+    return `${String(new Date(hourStart(now) - (23 - index) * HOUR_MS2).getHours()).padStart(2, "0")}:00`;
   }
   header(all, house) {
     const config = this.config;
@@ -2072,7 +2410,21 @@ var PowerConsumersCard = class extends i4 {
                 <span><i class="mine"></i>${this.text("common.chart_consumers")}</span>
                 ${house ? b2`<span><i class="home"></i>${this.text("common.chart_home")}</span>` : A}
             </div>
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+            <svg
+                viewBox="0 0 100 40"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                @pointermove=${(event) => this.tip(
+      event,
+      (i7) => [
+        this.hourLabel(now, i7),
+        `${this.text("common.chart_consumers")} ${this.power(sums[i7])}`,
+        ...house ? [`${this.text("common.chart_home")} ${this.power(house[i7])}`] : []
+      ],
+      (i7) => [sums[i7], ...house ? [house[i7]] : []].map((v3) => `${(40 - v3 / max * 38) / 40 * 100}%`)
+    )}
+                @pointerleave=${this.hideTip}
+            >
                 ${house ? w`<polyline class="home" points="0,40 ${points(house)} 100,40" />` : A}
                 <polyline class="mine" points="0,40 ${points(sums)} 100,40" />
             </svg>
@@ -2154,6 +2506,7 @@ var PowerConsumersCard = class extends i4 {
       power: outer.power === null ? null : Math.max(0, outer.power - inner.reduce((sum, c5) => sum + (c5.power ?? 0), 0)),
       alwaysOn: false,
       alerts: false,
+      toggle: false,
       chartMax: outer.chartMax,
       order: 0
     };
@@ -2174,16 +2527,22 @@ var PowerConsumersCard = class extends i4 {
     const energy = lastDayEnergy(day, now);
     const width = power && power > 0 ? Math.min(100, Math.max(2, Math.log10(1 + power) / Math.log10(1 + scale) * 100)) : 0;
     const switchState = consumer.switch ? this.hass.states[consumer.switch] : void 0;
-    const toggleable = Boolean(switchState && switchState.state !== "unavailable");
+    const switchKnown = Boolean(switchState && switchState.state !== "unavailable");
+    const toggleable = consumer.toggle && switchKnown;
+    const on = switchKnown ? switchState.state === "on" : power !== null && power >= idleBelow(config);
     const iconState = switchState ?? this.hass.states[consumer.entity];
-    const graph = config.row_style === "blocks" ? b2`<span class="blocks"
-                      >${day.map((v3, i7) => b2`<i style="background: ${this.heat(v3)}" title=${this.hourTitle(now, i7, v3)}></i>`)}</span
-                  >` : b2`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day, consumer.chartMax ?? config.chart_max)}`;
+    const graph = config.row_style === "blocks" ? b2`<span
+                      class="blocks"
+                      @pointermove=${(event) => this.dayTip(event, day, now, 0, true)}
+                      @pointerleave=${this.hideTip}
+                      >${day.map((v3) => b2`<i style="background: ${this.heat(v3)}"></i>`)}</span
+                  >` : b2`<span class="bar"><i style="width: ${width}%"></i></span
+                      >${this.spark(day, now, consumer.chartMax ?? config.chart_max)}`;
     const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
     const button = config.toggles ? b2`<button
-                  class="icon power-button ${toggleable ? switchState.state === "on" ? "on" : "off" : "fixed"}"
+                  class="icon power-button ${on ? "on" : "off"} ${toggleable ? "" : "fixed"}"
                   ?disabled=${!toggleable}
-                  aria-pressed=${toggleable ? String(switchState.state === "on") : A}
+                  aria-pressed=${toggleable ? String(on) : A}
                   aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
                   title=${toggleable ? this.format(this.text("common.toggle"), { name: consumer.name }) : A}
                   @click=${() => this.toggle(consumer.switch)}
@@ -2249,13 +2608,7 @@ var PowerConsumersCard = class extends i4 {
     return b2`${items.map(({ consumer, state }) => {
       const running = state.state === "on";
       return b2`<button class="device ${running ? "running" : ""}" @click=${() => this.moreInfo(consumer.running)}>
-                <span class="icon"
-                    ><ha-state-icon
-                        .hass=${this.hass}
-                        .stateObj=${this.hass.states[consumer.switch ?? consumer.entity]}
-                        .icon=${consumer.icon}
-                    ></ha-state-icon
-                ></span>
+                <span class="icon"><ha-icon icon=${running ? "mdi:play-circle" : "mdi:stop-circle-outline"}></ha-icon></span>
                 <span class="device-text">
                     <b>${consumer.name}</b>
                     <span
@@ -2338,10 +2691,17 @@ var PowerConsumersCard = class extends i4 {
     return items.length ? b2`${items}` : b2`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
   }
   /** The line of the last 24 hours, its top at the most drawn or at the consumer's soft maximum, whichever is higher. */
-  spark(values, softMax = 0) {
+  spark(values, now, softMax = 0) {
     const max = Math.max(1, softMax, ...values);
     const points = values.map((v3, i7) => `${(i7 / 23 * 60).toFixed(1)},${(17 - v3 / max * 15).toFixed(1)}`).join(" ");
-    return b2`<svg class="spark" viewBox="0 0 60 18" aria-hidden="true">
+    return b2`<svg
+            class="spark"
+            viewBox="0 0 60 18"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            @pointermove=${(event) => this.dayTip(event, values, now, max)}
+            @pointerleave=${this.hideTip}
+        >
             ${w`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}
         </svg>`;
   }
@@ -2351,15 +2711,14 @@ var PowerConsumersCard = class extends i4 {
     const t6 = Math.min(1, Math.log10(value) / Math.log10(1500));
     return t6 < 0.55 ? `color-mix(in srgb, var(--pc-accent) ${Math.round((0.2 + t6 * 1.2) * 100)}%, transparent)` : `color-mix(in srgb, var(--pc-warm) ${Math.round(Math.min(1, 0.4 + (t6 - 0.55) * 1.4) * 100)}%, transparent)`;
   }
-  hourTitle(now, index, value) {
-    const hour = new Date(hourStart(now) - (23 - index) * HOUR_MS2).getHours();
-    return `${String(hour).padStart(2, "0")}:00 ${this.power(value)}`;
-  }
-  nameOf(state) {
-    if (this.hass?.formatEntityName && this.hass.entities?.[state.entity_id]?.device_id) {
-      return this.hass.formatEntityName(state, [{ type: "device" }]);
-    }
-    return String(state.attributes.friendly_name ?? state.entity_id);
+  /** A row's popup, with a dot on its line scaled to `max`, or with none on its blocks. */
+  dayTip(event, day, now, max, cells = false) {
+    this.tip(
+      event,
+      (i7) => [`${this.hourLabel(now, i7)} \xB7 ${this.power(day[i7])}`],
+      (i7) => cells ? [] : [`${(17 - day[i7] / max * 15) / 18 * 100}%`],
+      cells
+    );
   }
   toggle(entity) {
     void this.hass.callService(entity.split(".")[0], "toggle", {}, { entity_id: entity });
@@ -2405,6 +2764,9 @@ var PowerConsumersCard = class extends i4 {
                     --pc-warm: var(--warning-color, #ffa600);
                     --pc-tile: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
                     --pc-block-empty: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
+                    /* The charts' faint ground and edge, so a flat line still reads as a chart. */
+                    --pc-chart-bg: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                    --pc-chart-border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
                     --pc-color-0: var(--primary-color);
                     --pc-color-1: var(--info-color, #a58bff);
                     --pc-color-2: var(--success-color, #43a047);
@@ -2413,6 +2775,7 @@ var PowerConsumersCard = class extends i4 {
                     --pc-color-5: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
                 }
                 ha-card {
+                    position: relative;
                     display: flex;
                     flex-direction: column;
                     gap: 8px;
@@ -2433,6 +2796,9 @@ var PowerConsumersCard = class extends i4 {
                     overflow-y: auto;
                     scrollbar-width: thin;
                     scrollbar-gutter: stable;
+                }
+                ha-card.held .list-body {
+                    padding-right: 6px;
                 }
                 .list-body {
                     display: flex;
@@ -2486,8 +2852,56 @@ var PowerConsumersCard = class extends i4 {
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
+                .tip {
+                    position: absolute;
+                    z-index: 2;
+                    transform: translate(-50%, -100%);
+                    pointer-events: none;
+                    white-space: nowrap;
+                    padding: 4px 8px;
+                    border-radius: 6px;
+                    font-size: 12px;
+                    line-height: 1.4;
+                    background: var(--card-background-color, #fff);
+                    color: var(--primary-text-color);
+                    border: var(--pc-chart-border);
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+                }
+                .tip[hidden],
+                .marker[hidden] {
+                    display: none;
+                }
+                /* The hovered hour's line down the chart and the dot on each of the chart's lines. */
+                .marker {
+                    position: absolute;
+                    z-index: 1;
+                    width: 0;
+                    pointer-events: none;
+                }
+                .marker span {
+                    position: absolute;
+                    inset: 0 auto 0 -0.5px;
+                    width: 1px;
+                    background: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
+                }
+                .marker b {
+                    position: absolute;
+                    left: -3.5px;
+                    width: 7px;
+                    height: 7px;
+                    margin-top: -3.5px;
+                    border-radius: 50%;
+                    background: var(--pc-accent);
+                    box-shadow: 0 0 0 2px var(--card-background-color, #fff);
+                }
+                .marker b.second {
+                    background: var(--secondary-text-color);
+                }
                 .chart svg {
                     display: block;
+                    box-sizing: border-box;
+                    background: var(--pc-chart-bg);
+                    border: var(--pc-chart-border);
                     width: 100%;
                     height: calc(${CHART_PX - 28}px + var(--pc-spare, 0px));
                 }
@@ -2617,6 +3031,10 @@ var PowerConsumersCard = class extends i4 {
                     gap: 4px;
                     box-shadow: inset 0 -1px var(--divider-color);
                 }
+                /* The tabs share the width when they fit, and keep to their text and scroll when they don't. */
+                .tabs.side-scroll > button {
+                    flex: 1 0 auto;
+                }
                 .tabs button {
                     font-size: 13px;
                     padding: 6px 10px;
@@ -2655,11 +3073,12 @@ var PowerConsumersCard = class extends i4 {
                     padding-left: 2px;
                 }
                 /* A WashData appliance's cycle, under the row's texts, past its icon. */
+                /* It ends where the bar and the line do, short of the column of watts and energy, at least 5.2em of the 12 px energy wide, its 10 px gap and the row's 2 px padding. */
                 .cycle {
                     flex: 1 0 100%;
                     box-sizing: border-box;
-                    margin: 0 0 6px 42px;
-                    max-width: calc(100% - 42px);
+                    margin: 0 calc(5.2 * 12px + 12px) 6px 42px;
+                    max-width: calc(100% - 42px - 5.2 * 12px - 12px);
                     padding: 6px 8px;
                     border-radius: 8px;
                     background: color-mix(in srgb, var(--pc-accent) 8%, transparent);
@@ -2719,6 +3138,8 @@ var PowerConsumersCard = class extends i4 {
                     background: var(--pc-tile);
                     color: var(--state-icon-color);
                     --mdc-icon-size: 18px;
+                    /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
+                    line-height: 0;
                 }
                 .row.active .icon {
                     background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
@@ -2741,8 +3162,9 @@ var PowerConsumersCard = class extends i4 {
                     background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
                     color: var(--pc-accent);
                 }
+                /* One that can't be turned keeps its state in its icon alone, on a plain circle, so a tinted circle means a button. */
                 .row .power-button.fixed {
-                    opacity: 0.45;
+                    background: color-mix(in srgb, var(--secondary-text-color) 20%, transparent);
                     cursor: default;
                 }
                 .name {
@@ -2818,9 +3240,13 @@ var PowerConsumersCard = class extends i4 {
                     background: var(--pc-warm);
                 }
                 .spark {
-                    flex: none;
-                    width: 60px;
+                    flex: 0 0 40%;
+                    box-sizing: border-box;
+                    min-width: 60px;
+                    max-width: 160px;
                     height: 18px;
+                    background: var(--pc-chart-bg);
+                    border: var(--pc-chart-border);
                 }
                 .spark .fill {
                     fill: color-mix(in srgb, var(--pc-accent) 12%, transparent);
@@ -2829,6 +3255,7 @@ var PowerConsumersCard = class extends i4 {
                     fill: none;
                     stroke: var(--pc-accent);
                     stroke-width: 1.4;
+                    vector-effect: non-scaling-stroke;
                 }
                 .blocks {
                     flex: 1;
@@ -2970,11 +3397,15 @@ var PowerConsumersCard = class extends i4 {
                     gap: 10px;
                     box-sizing: border-box;
                     width: 100%;
-                    padding: 4px 2px;
+                    padding: 2px;
+                }
+                /* Running reads green like a switch that is on, stopped dimmed, as nothing here can be turned. */
+                .device .icon {
+                    color: var(--secondary-text-color);
                 }
                 .device.running .icon {
-                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
-                    color: var(--pc-accent);
+                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
+                    color: var(--success-color, #43a047);
                 }
                 .device-text {
                     flex: 1;
@@ -3002,6 +3433,10 @@ var PowerConsumersCard = class extends i4 {
                     .row .power,
                     .row .energy {
                         text-align: left;
+                    }
+                    .cycle {
+                        margin-right: 0;
+                        max-width: calc(100% - 42px);
                     }
                 }
                 button:focus-visible {
