@@ -722,6 +722,27 @@ var UNUSUAL_MIN_KWH = 0.1;
 
 // src/consumers.ts
 var HOUR_MS = 36e5;
+var WASHDATA_KEYS = {
+  running: "running",
+  washer_state: "state",
+  washer_program: "program",
+  time_remaining: "remaining",
+  cycle_progress: "progress",
+  current_phase: "phase",
+  elapsed_time: "elapsed"
+};
+function washdataOf(hass, entity, device) {
+  const own = hass.entities?.[entity];
+  const id = device ?? (own?.platform === "ha_washdata" ? own.device_id : void 0);
+  if (!id || !hass.entities) return void 0;
+  const found = {};
+  for (const entry of Object.values(hass.entities)) {
+    if (entry?.device_id !== id || entry.platform !== "ha_washdata" || !entry.translation_key) continue;
+    const key = WASHDATA_KEYS[entry.translation_key];
+    if (key && (key !== "running" || entry.entity_id.startsWith("binary_sensor."))) found[key] = entry.entity_id;
+  }
+  return Object.keys(found).length ? found : void 0;
+}
 var WATTS = { mW: 1e-3, W: 1, kW: 1e3, MW: 1e6 };
 function isPowerSensor(state) {
   return !!state && state.entity_id.startsWith("sensor.") && state.attributes.device_class === "power" && String(state.attributes.unit_of_measurement) in WATTS;
@@ -767,6 +788,7 @@ function consumersOf(hass, config, name) {
     const state = hass.states[item.entity];
     if (excluded.has(item.entity) || !state) continue;
     const area = areaOf(hass, item.entity);
+    const washdata = washdataOf(hass, item.entity, item.washdata);
     consumers.push({
       entity: item.entity,
       name: item.name || name(state),
@@ -776,7 +798,9 @@ function consumersOf(hass, config, name) {
       power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
       switch: item.toggle === false ? void 0 : item.switch ?? switchOf(hass, item.entity),
       alwaysOn: item.always_on === true,
-      running: item.running,
+      running: item.running ?? washdata?.running,
+      alerts: item.alerts !== false,
+      washdata,
       order: consumers.length
     });
   }
@@ -1030,7 +1054,7 @@ var en_default = {
     invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
     consumers: "Consumers",
     active: "{count} drawing",
-    home_share: "home {home}, these {share} %",
+    home_share: "home {home}, of which these {share} %",
     chart_consumers: "These consumers",
     chart_home: "Whole home",
     all: "All",
@@ -1041,19 +1065,21 @@ var en_default = {
     show_all: "Show all {count}",
     idle_count: "{count} idle",
     idle_total: "{power} in all",
-    toggle: "Turn {name} on or off"
+    toggle: "Turn {name} on or off",
+    running: "Running",
+    minutes_left: "{minutes} min left",
+    minutes_running: "running {minutes} min"
   },
   extras: {
     devices: "Appliances",
     baseline: "At night",
     share: "Share of home",
     alerts: "Worth a look",
-    devices_none: "No consumer has a running sensor. Add one to a consumer in the card's settings.",
+    devices_none: "No consumer has a running sensor.",
     running_since: "Running, started {time}",
     idle_since: "Stopped {time}",
     no_history: "Not enough history yet.",
     baseline_year: "drawn all night, about {energy} a year",
-    always_on_left_out: "{count} consumers marked as always on are left out.",
     share_needs_total: "Set the whole home's power in the card's settings.",
     share_of: "{mine} of {home} in the last 24 hours",
     others: "Others",
@@ -1080,15 +1106,19 @@ var en_default = {
     item_always_on_helper: "Runs all the time by design, so the night-time draw leaves it out",
     item_running: "Running sensor",
     item_running_helper: "A binary sensor that is on while the appliance runs, shown under Appliances",
+    item_alerts: "Alerts",
+    item_alerts_helper: "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
+    item_washdata: "WashData appliance",
+    item_washdata_helper: "Shows the appliance's program, time left and progress on the row while it runs. Not needed when the power sensor is WashData's own",
     exclude: "Leave out",
     exclude_helper: "Power sensors from the areas that aren't shown",
     rows_section: "Rows",
     show: "Rows shown",
     show_all: "All",
     show_top: "The largest",
-    show_fold: "Idle ones folded",
+    show_fold: "Idle consumers folded",
     count: "How many",
-    idle_below: "Idle below",
+    idle_below: "A consumer is idle below",
     sort: "Order",
     sort_power: "By power now",
     sort_fixed: "As set",
@@ -1112,6 +1142,12 @@ var en_default = {
     extras_position: "Extras shown",
     extras_position_below: "Below the rows",
     extras_position_tabs: "In tabs",
+    baseline_always_on: "Count always-on consumers at night",
+    baseline_always_on_helper: "Whether the night-time draw includes the consumers marked always on",
+    alert_types: "Worth a look shows",
+    alert_types_unavailable: "Consumers without a reading",
+    alert_types_more: "More than usual",
+    alert_types_less: "Less than usual",
     row_step: "Rounding in a sections view",
     row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space.",
     row_step_full: "Whole rows",
@@ -1136,7 +1172,7 @@ var fi_default = {
     invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
     consumers: "Kuluttajat",
     active: "{count} k\xE4yt\xF6ss\xE4",
-    home_share: "koko koti {home}, n\xE4m\xE4 {share} %",
+    home_share: "koko koti {home}, joista n\xE4m\xE4 {share} %",
     chart_consumers: "N\xE4m\xE4 kuluttajat",
     chart_home: "Koko koti",
     all: "Kaikki",
@@ -1147,19 +1183,21 @@ var fi_default = {
     show_all: "N\xE4yt\xE4 kaikki {count}",
     idle_count: "{count} lep\xE4\xE4",
     idle_total: "{power} yhteens\xE4",
-    toggle: "Kytke {name} p\xE4\xE4lle tai pois"
+    toggle: "Kytke {name} p\xE4\xE4lle tai pois",
+    running: "K\xE4ynniss\xE4",
+    minutes_left: "{minutes} min j\xE4ljell\xE4",
+    minutes_running: "k\xE4ynyt {minutes} min"
   },
   extras: {
     devices: "Laitteet",
     baseline: "Y\xF6ll\xE4",
     share: "Osuus kodista",
     alerts: "Huomioitavaa",
-    devices_none: "Yhdell\xE4k\xE4\xE4n kuluttajalla ei ole k\xE4yntianturia. Sen voi lis\xE4t\xE4 kuluttajalle kortin asetuksista.",
+    devices_none: "Yhdell\xE4k\xE4\xE4n kuluttajalla ei ole k\xE4ynniss\xE4oloanturia.",
     running_since: "K\xE4ynniss\xE4, alkoi {time}",
     idle_since: "Pys\xE4htyi {time}",
     no_history: "Historiaa ei ole viel\xE4 tarpeeksi.",
     baseline_year: "kuluu koko y\xF6n, noin {energy} vuodessa",
-    always_on_left_out: "Aina p\xE4\xE4ll\xE4 oleviksi merkittyj\xE4 ei lasketa mukaan ({count}).",
     share_needs_total: "Aseta koko kodin teho kortin asetuksista.",
     share_of: "{mine} kodin {home} kulutuksesta viimeisen vuorokauden aikana",
     others: "Muut",
@@ -1186,15 +1224,19 @@ var fi_default = {
     item_always_on_helper: "K\xE4y tarkoituksella koko ajan, joten y\xF6kulutus ei laske sit\xE4 mukaan",
     item_running: "K\xE4yntianturi",
     item_running_helper: "Bin\xE4\xE4rianturi, joka on p\xE4\xE4ll\xE4 laitteen k\xE4ydess\xE4. N\xE4kyy Laitteet-osiossa.",
+    item_alerts: "Huomiot",
+    item_alerts_helper: "Pois p\xE4\xE4lt\xE4 j\xE4tt\xE4\xE4 kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei k\xE4ytet\xE4 joka p\xE4iv\xE4",
+    item_washdata: "WashData-laite",
+    item_washdata_helper: "N\xE4ytt\xE4\xE4 laitteen k\xE4ydess\xE4 sen ohjelman, j\xE4ljell\xE4 olevan ajan ja edistymisen rivill\xE4. Ei tarvita, kun tehoanturi on WashDatan oma",
     exclude: "J\xE4t\xE4 pois",
     exclude_helper: "Alueiden tehoanturit, joita ei n\xE4ytet\xE4",
     rows_section: "Rivit",
     show: "N\xE4ytett\xE4v\xE4t rivit",
     show_all: "Kaikki",
     show_top: "Suurimmat",
-    show_fold: "Lep\xE4\xE4v\xE4t taitettuina",
+    show_fold: "Lep\xE4\xE4v\xE4t kohteet taitettuina",
     count: "Montako",
-    idle_below: "Lep\xE4\xE4 alle",
+    idle_below: "Kohde lep\xE4\xE4, kun teho alle",
     sort: "J\xE4rjestys",
     sort_power: "Tehon mukaan",
     sort_fixed: "Asetusten mukaan",
@@ -1218,6 +1260,12 @@ var fi_default = {
     extras_position: "Lis\xE4osien paikka",
     extras_position_below: "Rivien alla",
     extras_position_tabs: "V\xE4lilehdill\xE4",
+    baseline_always_on: "Laske aina p\xE4\xE4ll\xE4 olevat y\xF6kulutukseen",
+    baseline_always_on_helper: "Lasketaanko aina p\xE4\xE4ll\xE4 oleviksi merkityt kuluttajat mukaan y\xF6kulutukseen",
+    alert_types: "Huomioitavaa n\xE4ytt\xE4\xE4",
+    alert_types_unavailable: "Kuluttajat ilman lukemaa",
+    alert_types_more: "Tavallista enemm\xE4n",
+    alert_types_less: "Tavallista v\xE4hemm\xE4n",
     row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
     row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin.",
     row_step_full: "Kokonaisiin riveihin",
@@ -1395,7 +1443,9 @@ function schema(config, text) {
             switch: field("item_switch", { entity: { filter: { domain: ["switch", "light"] } } }),
             toggle: field("item_toggle", { boolean: {} }),
             always_on: field("item_always_on", { boolean: {} }),
-            running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } })
+            running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
+            alerts: field("item_alerts", { boolean: {} }),
+            washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } })
           }
         }
       }
@@ -1440,7 +1490,21 @@ function schema(config, text) {
             }
           }
         },
-        choice("extras_position", ["below", "tabs"])
+        choice("extras_position", ["below", "tabs"]),
+        { name: "baseline_always_on", selector: { boolean: {} } },
+        {
+          name: "alert_types",
+          selector: {
+            select: {
+              multiple: true,
+              mode: "list",
+              options: ["unavailable", "more", "less"].map((value) => ({
+                value,
+                label: text(`editor.alert_types_${value}`)
+              }))
+            }
+          }
+        }
       ]
     },
     ...rowStepSchema(config, text),
@@ -1492,7 +1556,8 @@ var PowerConsumersCardEditor = class extends i4 {
     }
     if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
     if (config.show !== "fold" || config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
-    for (const key of ["group_by_area", "toggles", "chart"]) {
+    if (config.alert_types?.length === 3) delete config.alert_types;
+    for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) {
       if (config[key] === false) delete config[key];
     }
     for (const key of ["title", "areas", "entities", "exclude", "house_total", "extras"]) {
@@ -1522,6 +1587,120 @@ PowerConsumersCardEditor = __decorateClass([
   t3("power-consumers-card-editor")
 ], PowerConsumersCardEditor);
 
+// src/side-scroll.ts
+var DRAG_PX = 4;
+var FADE_PX = 24;
+var sideScrollStyles = i`
+    .side-scroll {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    .side-scroll::-webkit-scrollbar {
+        display: none;
+    }
+    .side-scroll > * {
+        flex: none;
+    }
+    .side-scroll.dragging {
+        cursor: grabbing;
+        user-select: none;
+    }
+    .side-scroll.fade-left {
+        mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px);
+    }
+    .side-scroll.fade-right {
+        mask-image: linear-gradient(to left, transparent, #000 ${FADE_PX}px);
+    }
+    .side-scroll.fade-left.fade-right {
+        mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), transparent);
+    }
+`;
+function markSides(row) {
+  const hidden = row.scrollWidth - row.clientWidth;
+  row.classList.toggle("fade-left", hidden > 1 && row.scrollLeft > 1);
+  row.classList.toggle("fade-right", hidden > 1 && hidden - row.scrollLeft > 1);
+}
+function clearOfFades(rowLeft, rowWidth, scrollLeft, buttonLeft, buttonWidth) {
+  const start = buttonLeft - rowLeft + scrollLeft;
+  if (start - FADE_PX < scrollLeft) return Math.max(0, start - FADE_PX);
+  if (start + buttonWidth + FADE_PX > scrollLeft + rowWidth) return start + buttonWidth + FADE_PX - rowWidth;
+  return scrollLeft;
+}
+var SideScroll = class {
+  constructor(host, rows) {
+    this.rows = rows;
+    this.followed = /* @__PURE__ */ new WeakSet();
+    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => entries.forEach((e6) => markSides(e6.target)));
+    host.addController(this);
+  }
+  hostUpdated() {
+    for (const row of this.rows()) {
+      if (!this.followed.has(row)) {
+        this.followed.add(row);
+        this.follow(row);
+      }
+      markSides(row);
+    }
+  }
+  hostDisconnected() {
+    this.resizes?.disconnect();
+  }
+  follow(row) {
+    this.resizes?.observe(row);
+    row.addEventListener("scroll", () => markSides(row), { passive: true });
+    let start;
+    let dragged = false;
+    row.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse" || event.button !== 0 || row.scrollWidth <= row.clientWidth) return;
+      start = { x: event.clientX, left: row.scrollLeft, id: event.pointerId };
+      dragged = false;
+    });
+    row.addEventListener("pointermove", (event) => {
+      if (!start || event.pointerId !== start.id) return;
+      const moved = event.clientX - start.x;
+      if (!dragged && Math.abs(moved) < DRAG_PX) return;
+      if (!dragged) {
+        dragged = true;
+        try {
+          row.setPointerCapture(event.pointerId);
+        } catch {
+        }
+        row.classList.add("dragging");
+      }
+      row.scrollLeft = start.left - moved;
+    });
+    const end = () => {
+      start = void 0;
+      row.classList.remove("dragging");
+    };
+    row.addEventListener("pointerup", end);
+    row.addEventListener("pointercancel", end);
+    row.addEventListener(
+      "click",
+      (event) => {
+        if (dragged) {
+          dragged = false;
+          event.stopPropagation();
+          event.preventDefault();
+          return;
+        }
+        const button = event.target.closest("button");
+        if (!button || button.parentElement !== row) return;
+        const rowBox = row.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        const left = clearOfFades(rowBox.left, row.clientWidth, row.scrollLeft, box.left, box.width);
+        const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (left !== row.scrollLeft) row.scrollTo({ left, behavior: still ? "auto" : "smooth" });
+      },
+      true
+    );
+  }
+};
+
 // src/power-consumers-card.ts
 console.info(
   `%c  POWER-CONSUMERS-CARD 
@@ -1543,6 +1722,7 @@ var DAY_MS = 24 * HOUR_MS2;
 var REFETCH_MS = 15 * 6e4;
 var FETCH_DAYS = 8;
 var EXTRAS = ["devices", "baseline", "share", "alerts"];
+var NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
 var MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
 var CHART_PX = 56;
 var TABS_PX = 37;
@@ -1557,6 +1737,8 @@ var PowerConsumersCard = class extends i4 {
     this.filled = 0;
     this.spare = 0;
     this.width = 0;
+    this.sliding = false;
+    this.tabsHeight = TABS_PX;
     this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
@@ -1564,14 +1746,26 @@ var PowerConsumersCard = class extends i4 {
     this.consumers = [];
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     this.showAreas = false;
-    /** Whether any row has a toggle, so a row without one keeps its place empty and the columns line up. */
-    this.anyToggle = false;
     this.watched = [];
+    this.toggleRest = () => {
+      this.open = !this.open;
+      this.sliding = true;
+      window.clearTimeout(this.slideTimer);
+      this.slideTimer = window.setTimeout(() => this.sliding = false, 1e3);
+    };
+    /** A slide's end lets the card's rows stop following it. */
+    this.slid = (event) => {
+      const target = event.target;
+      if (event.propertyName !== "grid-template-rows" || !target.classList?.contains("fold")) return;
+      window.clearTimeout(this.slideTimer);
+      this.sliding = false;
+    };
     new ScrollFade(
       this,
       () => this.heightStyle() ? this.renderRoot.querySelectorAll(".list") : [],
       () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
     );
+    new SideScroll(this, () => this.renderRoot.querySelectorAll(".side-scroll"));
   }
   static getConfigElement() {
     return document.createElement("power-consumers-card-editor");
@@ -1604,7 +1798,7 @@ var PowerConsumersCard = class extends i4 {
   }
   minimumHeight() {
     const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
-    return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? TABS_PX : 0);
+    return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
   }
   connectedCallback() {
     super.connectedCallback();
@@ -1618,6 +1812,8 @@ var PowerConsumersCard = class extends i4 {
     window.clearInterval(this.timer);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
+    window.clearTimeout(this.slideTimer);
+    this.sliding = false;
   }
   shouldUpdate(changed) {
     if (changed.size > 1 || !changed.has("hass")) return true;
@@ -1628,12 +1824,14 @@ var PowerConsumersCard = class extends i4 {
   willUpdate() {
     if (!this.hass || !this.config) return;
     this.consumers = consumersOf(this.hass, this.config, (state) => this.nameOf(state));
-    const extra = [this.config.house_total, ...this.consumers.flatMap((c5) => [c5.switch, c5.running])].filter(Boolean);
+    const extra = [
+      this.config.house_total,
+      ...this.consumers.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])
+    ].filter(Boolean);
     this.watched = [...this.consumers.map((c5) => c5.entity), ...extra];
     const ids = [...this.consumers.map((c5) => c5.entity), this.config.house_total].filter(Boolean).join(",");
     if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
     if (this.room && !this.consumers.some((c5) => c5.area === this.room)) this.room = void 0;
-    this.anyToggle = Boolean(this.config.toggles) && this.consumers.some((c5) => c5.switch && this.hass.states[c5.switch] && this.hass.states[c5.switch].state !== "unavailable");
     this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
   }
   /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
@@ -1691,10 +1889,13 @@ var PowerConsumersCard = class extends i4 {
     const style = getComputedStyle(card);
     let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
     const parts = [...card.querySelectorAll(CARD_PARTS)];
+    const tabs = card.querySelector(":scope > .tabs");
+    const tabsHeight = tabs ? Math.ceil(tabs.getBoundingClientRect().height / scale + px(style.rowGap)) : TABS_PX;
+    if (tabsHeight !== this.tabsHeight) this.tabsHeight = tabsHeight;
     for (const part of parts) {
       const partStyle = getComputedStyle(part);
       const inner = part.classList.contains("list") ? part.firstElementChild : null;
-      const height = part.classList.contains("list") ? (inner?.getBoundingClientRect().height ?? 0) / scale : part.classList.contains("chart") ? (
+      const height = part.classList.contains("list") ? (inner?.getBoundingClientRect().height ?? 0) / scale + this.foldChange(part, scale) : part.classList.contains("chart") ? (
         // The chart has grown by the spare room given to it, which is no content of its own.
         part.getBoundingClientRect().height / scale - this.spare
       ) : part.getBoundingClientRect().height / scale;
@@ -1711,6 +1912,16 @@ var PowerConsumersCard = class extends i4 {
     const spare = spareRoom(filled, content);
     if (filled !== this.filled) this.filled = filled;
     if (spare !== this.spare) this.spare = spare;
+  }
+  /**
+   * How much the fold will still grow or shrink before its slide ends, so the card is on its rows as a slide begins. Shut,
+   * it ends at nothing, open at its content's height.
+   */
+  foldChange(list, scale) {
+    const fold = list.querySelector(".fold");
+    if (!fold) return 0;
+    const end = fold.classList.contains("open") ? fold.firstElementChild?.scrollHeight ?? 0 : 0;
+    return end - fold.getBoundingClientRect().height / scale;
   }
   heightStyle() {
     return heightStyle(this.config ?? {}, this.layout, this.minimumHeight());
@@ -1729,11 +1940,12 @@ var PowerConsumersCard = class extends i4 {
     const tabs = config.extras_position === "tabs" && extras.length > 0;
     const tab = tabs && extras.includes(this.tab) ? this.tab : "list";
     const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
-    const tilesScroll = config.rooms === "tiles" && Boolean(this.heightStyle());
-    const classes = [this.heightStyle() && "held", config.chart && "charted", tabs && "tabbed"].filter(Boolean).join(" ");
-    return b2`<ha-card class=${classes} style=${this.cardStyle()}>
-            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${tilesScroll ? A : this.rooms(all)}
-            ${tabs ? b2`<div class="tabs" role="tablist">
+    const held = Boolean(this.heightStyle());
+    const roomsScroll = held && config.rooms === "tiles";
+    const classes = [held && "held", config.chart && "charted", tabs && "tabbed", this.sliding && "sliding"].filter(Boolean).join(" ");
+    return b2`<ha-card class=${classes} style=${this.cardStyle()} @transitionend=${this.slid}>
+            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${roomsScroll ? A : this.rooms(all)}
+            ${tabs ? b2`<div class="tabs side-scroll" role="tablist">
                           ${["list", ...extras].map(
       (key) => b2`<button
                                       role="tab"
@@ -1747,7 +1959,7 @@ var PowerConsumersCard = class extends i4 {
                       </div>` : A}
             <div class="list">
                 <div class="list-body">
-                    ${tilesScroll ? this.rooms(all) : A}
+                    ${roomsScroll ? this.rooms(all) : A}
                     ${tab === "list" ? this.list(inRoom, now) : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
                     ${!tabs && extras.length ? b2`<div class="extras">
                                   ${extras.map(
@@ -1811,7 +2023,7 @@ var PowerConsumersCard = class extends i4 {
     groups.sort((a3, b3) => totalPower(b3.consumers) - totalPower(a3.consumers));
     const pick = (area) => this.room = this.room === area ? void 0 : area;
     if (mode === "pills") {
-      return b2`<div class="rooms pills">
+      return b2`<div class="rooms pills side-scroll">
                 <button class=${this.room ? "" : "on"} @click=${() => this.room = void 0}>
                     ${this.text("common.all")}<b>${this.power(totalPower(all))}</b>
                 </button>
@@ -1835,6 +2047,7 @@ var PowerConsumersCard = class extends i4 {
     })}
         </div>`;
   }
+  /** The rows: those shown, and the rest in a fold that slides open under them, behind the line that opens it. */
   list(consumers, now) {
     const config = this.config;
     if (!consumers.length) {
@@ -1842,31 +2055,35 @@ var PowerConsumersCard = class extends i4 {
     }
     const ordered = sorted(consumers, config);
     const { shown, rest } = split(ordered, config);
-    const visible = this.open ? ordered : shown;
-    const scale = Math.max(100, ...visible.map((c5) => c5.power ?? 0));
-    const rows = (list) => c4(
+    const scale = Math.max(100, ...ordered.map((c5) => c5.power ?? 0));
+    const grouped = config.group_by_area && !this.room;
+    const rows = (list) => grouped ? byArea(list).map(
+      (g2) => b2`<div class="group">
+                                  <span>${g2.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g2.consumers))}</span>
+                              </div>
+                              ${c4(
+        g2.consumers,
+        (c5) => c5.entity,
+        (c5) => this.row(c5, scale, now)
+      )}`
+    ) : c4(
       list,
       (c5) => c5.entity,
       (c5) => this.row(c5, scale, now)
     );
-    const grouped = config.group_by_area && !this.room;
-    const body = grouped ? byArea(visible).map(
-      (g2) => b2`<div class="group">
-                              <span>${g2.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g2.consumers))}</span>
-                          </div>
-                          ${rows(g2.consumers)}`
-    ) : rows(visible);
-    const line = !rest.length ? A : this.open ? b2`<button class="rest" @click=${() => this.open = false}>${this.text("common.show_less")}</button>` : config.show === "fold" ? b2`<button class="rest fold" @click=${() => this.open = true}>
-                      <span
-                          ><ha-icon icon="mdi:chevron-down"></ha-icon
-                          >${this.format(this.text("common.idle_count"), { count: rest.length })}</span
-                      >
-                      <span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest)) })}</span>
-                  </button>` : b2`<button class="rest" @click=${() => this.open = true}>
-                      ${this.format(this.text("common.show_all"), { count: ordered.length })}
-                  </button>`;
-    return b2`<div class="list-in">${body}</div>
-            ${line}`;
+    if (!rest.length) return b2`<div class="list-in">${rows(shown)}</div>`;
+    const fold = config.show === "fold";
+    const label = this.open ? this.text("common.show_less") : fold ? this.format(this.text("common.idle_count"), { count: rest.length }) : this.format(this.text("common.show_all"), { count: ordered.length });
+    return b2`<div class="list-in">
+                ${rows(shown)}
+                <div class="fold ${this.open ? "open" : ""}" ?inert=${!this.open}>
+                    <div class="fold-in">${rows(rest)}</div>
+                </div>
+            </div>
+            <button class="rest ${fold ? "idle-line" : ""}" aria-expanded=${this.open} @click=${this.toggleRest}>
+                <span class="rest-label"><ha-icon class="chev ${this.open ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>${label}</span>
+                ${fold && !this.open ? b2`<span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest)) })}</span>` : A}
+            </button>`;
   }
   row(consumer, scale, now) {
     const config = this.config;
@@ -1876,14 +2093,25 @@ var PowerConsumersCard = class extends i4 {
     const energy = lastDayEnergy(day, now);
     const width = power ? Math.min(100, Math.max(2, Math.log10(1 + power) / Math.log10(1 + scale) * 100)) : 0;
     const switchState = consumer.switch ? this.hass.states[consumer.switch] : void 0;
-    const toggle = config.toggles && switchState && switchState.state !== "unavailable";
+    const toggleable = Boolean(switchState && switchState.state !== "unavailable");
     const iconState = switchState ?? this.hass.states[consumer.entity];
     const graph = config.row_style === "blocks" ? b2`<span class="blocks"
                       >${day.map((v3, i7) => b2`<i style="background: ${this.heat(v3)}" title=${this.hourTitle(now, i7, v3)}></i>`)}</span
                   >` : b2`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day)}`;
+    const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
+    const button = config.toggles ? b2`<button
+                  class="icon power-button ${toggleable ? switchState.state === "on" ? "on" : "off" : "fixed"}"
+                  ?disabled=${!toggleable}
+                  aria-pressed=${toggleable ? String(switchState.state === "on") : A}
+                  aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
+                  title=${toggleable ? this.format(this.text("common.toggle"), { name: consumer.name }) : A}
+                  @click=${() => this.toggle(consumer.switch)}
+              >
+                  ${icon}
+              </button>` : b2`<span class="icon">${icon}</span>`;
     return b2`<div class="row ${kind}">
+            ${button}
             <button class="main" @click=${() => this.moreInfo(consumer.entity)}>
-                <span class="icon"><ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon></span>
                 <span class="name" title=${consumer.name}>
                     ${consumer.name}${consumer.areaName && this.showAreas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
                 </span>
@@ -1891,14 +2119,41 @@ var PowerConsumersCard = class extends i4 {
                 <span class="graph">${graph}</span>
                 <span class="energy">${this.energy(energy)}</span>
             </button>
-            ${toggle ? b2`<span class="toggle-slot"
-                          ><ha-switch
-                              .checked=${switchState.state === "on"}
-                              @change=${() => this.toggle(consumer.switch)}
-                              aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
-                          ></ha-switch
-                      ></span>` : this.anyToggle ? b2`<span class="toggle-slot"></span>` : A}
+            ${this.cycle(consumer)}
         </div>`;
+  }
+  /**
+   * A WashData appliance's cycle while it runs: its program, or its state without one, the time left, the phase and
+   * how far it has got.
+   */
+  cycle(consumer) {
+    const wd = consumer.washdata;
+    const states = this.hass.states;
+    if (!wd?.running || states[wd.running]?.state !== "on") return A;
+    const shown = (entity) => {
+      const state = entity ? states[entity] : void 0;
+      if (!state || ["unknown", "unavailable", ""].includes(state.state)) return void 0;
+      return this.hass.formatEntityState?.(state) ?? state.state;
+    };
+    const program = wd.program ? states[wd.program]?.state : void 0;
+    const title = (program && !NO_PROGRAM.includes(program) ? shown(wd.program) : void 0) ?? shown(wd.state);
+    const number = (entity) => entity ? parseFloat(states[entity]?.state ?? "") : NaN;
+    const minutes = number(wd.remaining);
+    const known = Number.isFinite(minutes);
+    const progress = known ? number(wd.progress) : NaN;
+    const elapsed = number(wd.elapsed);
+    const phase = shown(wd.phase);
+    const side = known ? this.format(this.text("common.minutes_left"), { minutes: Math.round(minutes) }) : Number.isFinite(elapsed) ? this.format(this.text("common.minutes_running"), { minutes: Math.round(elapsed) }) : void 0;
+    return b2`<button class="cycle" @click=${() => this.moreInfo(wd.state ?? wd.running)}>
+            <span class="cycle-top">
+                <span>${title ?? this.text("common.running")}</span>
+                ${side ? b2`<span class="cycle-left">${side}</span>` : A}
+            </span>
+            ${phase || Number.isFinite(progress) ? b2`<span class="cycle-sub">
+                          <span>${phase ?? ""}</span>${Number.isFinite(progress) ? b2`<span>${Math.round(progress)} %</span>` : A}
+                      </span>` : A}
+            ${Number.isFinite(progress) ? b2`<span class="cycle-bar"><i style="width: ${Math.min(100, Math.max(0, progress))}%"></i></span>` : A}
+        </button>`;
   }
   extra(extra, all, now, house) {
     if (extra === "devices") return this.devices(all);
@@ -1930,18 +2185,16 @@ var PowerConsumersCard = class extends i4 {
             </button>`;
     })}`;
   }
-  /** What the consumers draw at night, those always on left out, and what that adds up to in a year. */
+  /** What the consumers draw at night, those always on only when asked, and what that adds up to in a year. */
   baselineExtra(all, now) {
-    const items = all.filter((c5) => !c5.alwaysOn).map((c5) => ({ consumer: c5, watts: baseline(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now) })).filter((item) => item.watts !== void 0 && item.watts >= 0.5).sort((a3, b3) => b3.watts - a3.watts);
+    const items = all.filter((c5) => this.config.baseline_always_on || !c5.alwaysOn).map((c5) => ({ consumer: c5, watts: baseline(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now) })).filter((item) => item.watts !== void 0 && item.watts >= 0.5).sort((a3, b3) => b3.watts - a3.watts);
     if (!items.length) return b2`<div class="note">${this.text("extras.no_history")}</div>`;
     const total = items.reduce((sum, item) => sum + item.watts, 0);
-    const left = all.filter((c5) => c5.alwaysOn).length;
     return b2`<div class="figure">
                 <b>${this.powerHtml(total)}</b>
                 <span>${this.format(this.text("extras.baseline_year"), { energy: this.energy(total * 8760 / 1e3) })}</span>
             </div>
-            ${items.slice(0, 5).map((item) => b2`<div class="kv"><span>${item.consumer.name}</span><span>${this.power(item.watts)}</span></div>`)}
-            ${left ? b2`<div class="note">${this.format(this.text("extras.always_on_left_out"), { count: left })}</div>` : A}`;
+            ${items.slice(0, 5).map((item) => b2`<div class="kv"><span>${item.consumer.name}</span><span>${this.power(item.watts)}</span></div>`)}`;
   }
   /** The consumers' energy over the last 24 hours as a share of the home's, the largest by name. */
   shareExtra(all, now, house) {
@@ -1966,33 +2219,40 @@ var PowerConsumersCard = class extends i4 {
                 <span><i style="background: var(--pc-color-5)"></i>${this.text("extras.others")}</span>
             </div>`;
   }
-  /** What needs a look: consumers without a reading, and those whose last 24 hours stand out from the days before. */
+  /**
+   * What needs a look, of the kinds configured: consumers without a reading, and those whose last 24 hours used more or
+   * less than the days before. A consumer whose alerts are turned off is left out.
+   */
   alerts(all, now) {
+    const types = this.config.alert_types ?? ["unavailable", "more", "less"];
     const items = [];
-    for (const consumer of all) {
+    for (const consumer of all.filter((c5) => c5.alerts)) {
       if (consumer.power === null) {
-        items.push(
-          b2`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
-                        <span><ha-icon class="err" icon="mdi:alert-circle"></ha-icon>${consumer.name}</span
-                        ><span class="err">${this.text("common.unavailable")}</span>
-                    </button>`
-        );
+        if (types.includes("unavailable")) {
+          items.push(
+            b2`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
+                            <span class="kv-name"><ha-icon class="err" icon="mdi:alert-circle"></ha-icon>${consumer.name}</span
+                            ><span class="err">${this.text("common.unavailable")}</span>
+                        </button>`
+          );
+        }
         continue;
       }
       const hours = this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map();
       const energy = lastDayEnergy(lastDay(hours, now, consumer.power), now);
       const ratio = unusual(hours, now, energy);
-      if (ratio !== void 0) {
-        const up = ratio > 1;
-        items.push(
-          b2`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
-                        <span><ha-icon class="warn" icon=${up ? "mdi:trending-up" : "mdi:trending-down"}></ha-icon>${consumer.name}</span>
-                        <span
-                            >${this.format(this.text(up ? "extras.more_than_usual" : "extras.less_than_usual"), { percent: Math.round(Math.abs(ratio - 1) * 100) })}</span
-                        >
-                    </button>`
-        );
-      }
+      if (ratio === void 0 || !types.includes(ratio > 1 ? "more" : "less")) continue;
+      const up = ratio > 1;
+      items.push(
+        b2`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
+                    <span class="kv-name"
+                        ><ha-icon class="warn" icon=${up ? "mdi:trending-up" : "mdi:trending-down"}></ha-icon>${consumer.name}</span
+                    >
+                    <span
+                        >${this.format(this.text(up ? "extras.more_than_usual" : "extras.less_than_usual"), { percent: Math.round(Math.abs(ratio - 1) * 100) })}</span
+                    >
+                </button>`
+      );
     }
     return items.length ? b2`${items}` : b2`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
   }
@@ -2056,6 +2316,7 @@ var PowerConsumersCard = class extends i4 {
   static get styles() {
     return [
       fadeStyles,
+      sideScrollStyles,
       i`
                 :host {
                     --pc-accent: var(--primary-color);
@@ -2083,10 +2344,13 @@ var PowerConsumersCard = class extends i4 {
                 ha-card.tabbed {
                     justify-content: flex-start;
                 }
+                /* Held, the list scrolls with a thin scrollbar, its room kept so the rows don't move when it shows. */
                 ha-card.held .list {
                     flex: 1 1 0;
                     min-height: 0;
                     overflow-y: auto;
+                    scrollbar-width: thin;
+                    scrollbar-gutter: stable;
                 }
                 .list-body {
                     display: flex;
@@ -2188,10 +2452,7 @@ var PowerConsumersCard = class extends i4 {
                     margin-bottom: 4px;
                 }
                 .pills {
-                    display: flex;
                     gap: 6px;
-                    overflow-x: auto;
-                    scrollbar-width: none;
                 }
                 .pills button {
                     flex: none;
@@ -2269,20 +2530,16 @@ var PowerConsumersCard = class extends i4 {
                     height: 10px;
                     margin: 6px 0 4px;
                 }
+                /* The divider is drawn inside the row, as a row that scrolls sideways clips what hangs below it. */
                 .tabs {
-                    display: flex;
                     gap: 4px;
-                    border-bottom: 1px solid var(--divider-color);
-                    overflow-x: auto;
-                    scrollbar-width: none;
+                    box-shadow: inset 0 -1px var(--divider-color);
                 }
                 .tabs button {
-                    flex: none;
                     font-size: 13px;
                     padding: 6px 10px;
                     color: var(--secondary-text-color);
                     border-bottom: 2px solid transparent;
-                    margin-bottom: -1px;
                 }
                 .tabs button.on {
                     color: var(--pc-accent);
@@ -2304,22 +2561,68 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .row {
                     display: flex;
+                    flex-wrap: wrap;
                     align-items: center;
+                    gap: 0 10px;
+                    padding-left: 2px;
+                }
+                /* A WashData appliance's cycle, under the row's texts, past its icon. */
+                .cycle {
+                    flex: 1 0 100%;
+                    box-sizing: border-box;
+                    margin: 0 0 6px 42px;
+                    max-width: calc(100% - 42px);
+                    padding: 6px 8px;
+                    border-radius: 8px;
+                    background: color-mix(in srgb, var(--pc-accent) 8%, transparent);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    font-size: 12px;
+                }
+                .cycle-top,
+                .cycle-sub {
+                    display: flex;
+                    justify-content: space-between;
                     gap: 8px;
+                }
+                .cycle-top {
+                    font-weight: 600;
+                }
+                .cycle-left {
+                    color: var(--pc-accent);
+                    white-space: nowrap;
+                }
+                .cycle-sub {
+                    color: var(--secondary-text-color);
+                }
+                .cycle-bar {
+                    display: block;
+                    height: 4px;
+                    margin-top: 3px;
+                    border-radius: 2px;
+                    background: var(--pc-tile);
+                    overflow: hidden;
+                }
+                .cycle-bar i {
+                    display: block;
+                    height: 100%;
+                    background: var(--pc-accent);
                 }
                 .row .main {
                     flex: 1;
                     min-width: 0;
                     display: grid;
-                    grid-template-columns: 32px minmax(0, 1fr) auto;
-                    grid-template-areas: "icon name power" "icon graph energy";
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    grid-template-areas: "name power" "graph energy";
                     gap: 2px 10px;
                     align-items: center;
-                    padding: 6px 2px;
+                    padding: 6px 2px 6px 0;
                     border-radius: 10px;
                 }
                 .icon {
-                    grid-area: icon;
+                    flex: none;
+                    box-sizing: border-box;
                     width: 32px;
                     height: 32px;
                     border-radius: 50%;
@@ -2340,6 +2643,19 @@ var PowerConsumersCard = class extends i4 {
                 .row.na .icon {
                     background: color-mix(in srgb, var(--error-color) 14%, transparent);
                     color: var(--error-color);
+                }
+                /* The icon as the power button: green while the switch is on, the accent while it is off, faded without one. */
+                .row .power-button.on {
+                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
+                    color: var(--success-color, #43a047);
+                }
+                .row .power-button.off {
+                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
+                    color: var(--pc-accent);
+                }
+                .row .power-button.fixed {
+                    opacity: 0.45;
+                    cursor: default;
                 }
                 .name {
                     grid-area: name;
@@ -2438,22 +2754,56 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .rest {
                     display: flex;
+                    align-items: center;
                     justify-content: center;
                     gap: 8px;
                     padding: 8px 10px;
                     border-radius: 10px;
                     font-size: 13px;
+                    line-height: 18px;
                     color: var(--pc-accent);
                 }
-                .rest.fold {
+                .rest.idle-line {
                     justify-content: space-between;
                     background: var(--pc-tile);
                     color: var(--secondary-text-color);
                 }
-                .rest ha-icon {
+                .rest-label {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                }
+                .chev {
                     --mdc-icon-size: 18px;
-                    margin-right: 4px;
-                    vertical-align: -4px;
+                    display: flex;
+                    transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .chev.open {
+                    transform: rotate(180deg);
+                }
+                .fold {
+                    display: grid;
+                    grid-template-rows: 0fr;
+                    min-width: 0;
+                    transition: grid-template-rows var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .fold.open {
+                    grid-template-rows: 1fr;
+                }
+                .fold-in {
+                    min-height: 0;
+                    overflow: hidden;
+                }
+                /* The rows the card fills change along with a slide, not on ha-card's own timing. */
+                ha-card.sliding {
+                    transition: min-height var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .fold,
+                    .chev,
+                    ha-card.sliding {
+                        transition: none;
+                    }
                 }
                 .empty,
                 .note {
@@ -2482,6 +2832,7 @@ var PowerConsumersCard = class extends i4 {
                     display: flex;
                     justify-content: space-between;
                     gap: 8px;
+                    box-sizing: border-box;
                     width: 100%;
                     padding: 4px 2px;
                     font-size: 13px;
@@ -2491,10 +2842,17 @@ var PowerConsumersCard = class extends i4 {
                     white-space: nowrap;
                     font-variant-numeric: tabular-nums;
                 }
+                .kv-name {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-width: 0;
+                    text-align: left;
+                }
                 .kv ha-icon {
                     --mdc-icon-size: 16px;
-                    margin-right: 6px;
-                    vertical-align: -3px;
+                    display: flex;
+                    flex: none;
                 }
                 .err {
                     color: var(--error-color);
@@ -2522,6 +2880,7 @@ var PowerConsumersCard = class extends i4 {
                     display: flex;
                     align-items: center;
                     gap: 10px;
+                    box-sizing: border-box;
                     width: 100%;
                     padding: 4px 2px;
                 }
@@ -2549,19 +2908,13 @@ var PowerConsumersCard = class extends i4 {
                     }
                     /* The name gets the row's width beside the icon, the watts and the energy go under it and the bar under them. */
                     .row .main {
-                        grid-template-columns: 32px auto minmax(0, 1fr);
-                        grid-template-areas: "icon name name" "icon power energy" "graph graph graph";
+                        grid-template-columns: auto minmax(0, 1fr);
+                        grid-template-areas: "name name" "power energy" "graph graph";
                     }
                     .row .power,
                     .row .energy {
                         text-align: left;
                     }
-                }
-                .toggle-slot {
-                    flex: none;
-                    width: 40px;
-                    display: flex;
-                    justify-content: flex-end;
                 }
                 button:focus-visible {
                     outline: 2px solid var(--pc-accent);
@@ -2601,6 +2954,12 @@ __decorateClass([
 __decorateClass([
   r5()
 ], PowerConsumersCard.prototype, "width", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCard.prototype, "sliding", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCard.prototype, "tabsHeight", 2);
 PowerConsumersCard = __decorateClass([
   t3("power-consumers-card")
 ], PowerConsumersCard);

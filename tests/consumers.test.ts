@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { baseline, consumersOf, hourStart, lastDay, lastDayEnergy, split, sorted, switchOf, unusual, watts } from "../src/consumers";
+import {
+    baseline,
+    consumersOf,
+    hourStart,
+    lastDay,
+    lastDayEnergy,
+    split,
+    sorted,
+    switchOf,
+    unusual,
+    washdataOf,
+    watts,
+} from "../src/consumers";
 import type { Consumer } from "../src/consumers";
 import type { HassEntity, HomeAssistant } from "../src/hass";
 
@@ -229,7 +241,14 @@ describe("unusual", () => {
 });
 
 describe("sorting and splitting", () => {
-    const c = (entity: string, power: number | null, order: number): Consumer => ({ entity, name: entity, power, alwaysOn: false, order });
+    const c = (entity: string, power: number | null, order: number): Consumer => ({
+        entity,
+        name: entity,
+        power,
+        alwaysOn: false,
+        alerts: true,
+        order,
+    });
     const list = [c("a", 5, 0), c("b", 500, 1), c("c", null, 2), c("d", 40, 3)];
 
     it("sorts by power now, the unavailable last", () => {
@@ -250,5 +269,50 @@ describe("sorting and splitting", () => {
         const { shown, rest } = split(sorted(list, { type: "x" }), { type: "x", show: "top", count: 2 });
         expect(shown.map((x) => x.entity)).toEqual(["b", "d"]);
         expect(rest).toHaveLength(2);
+    });
+});
+
+describe("washdataOf", () => {
+    /** A made-up WashData appliance on a device of its own, beside a plug whose power it follows. */
+    function withWasher(): HomeAssistant {
+        const hass = home();
+        const entries = [
+            ["sensor.washer_current_power", "current_power"],
+            ["binary_sensor.washer_running", "running"],
+            ["binary_sensor.washer_match_ambiguity", "match_ambiguity"],
+            ["sensor.washer_state", "washer_state"],
+            ["sensor.washer_program", "washer_program"],
+            ["sensor.washer_time_remaining", "time_remaining"],
+            ["sensor.washer_progress", "cycle_progress"],
+            ["sensor.washer_phase", "current_phase"],
+        ];
+        for (const [entity_id, key] of entries) {
+            hass.entities![entity_id!] = { entity_id: entity_id!, device_id: "washdata", platform: "ha_washdata", translation_key: key };
+        }
+        return hass;
+    }
+
+    it("finds the appliance's entities by their translation keys when the power sensor is WashData's own", () => {
+        expect(washdataOf(withWasher(), "sensor.washer_current_power")).toEqual({
+            running: "binary_sensor.washer_running",
+            state: "sensor.washer_state",
+            program: "sensor.washer_program",
+            remaining: "sensor.washer_time_remaining",
+            progress: "sensor.washer_progress",
+            phase: "sensor.washer_phase",
+        });
+    });
+
+    it("finds them on the device given, for a plug's power sensor", () => {
+        expect(washdataOf(withWasher(), "sensor.kettle_power", "washdata")?.running).toBe("binary_sensor.washer_running");
+    });
+
+    it("finds nothing for a plug without one", () => {
+        expect(washdataOf(withWasher(), "sensor.kettle_power")).toBeUndefined();
+    });
+
+    it("makes the appliance's running sensor the consumer's, unless one is set", () => {
+        const [plug] = consumersOf(withWasher(), { type: "x", entities: [{ entity: "sensor.kettle_power", washdata: "washdata" }] }, name);
+        expect(plug!.running).toBe("binary_sensor.washer_running");
     });
 });

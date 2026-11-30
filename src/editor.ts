@@ -47,6 +47,8 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
                         toggle: field("item_toggle", { boolean: {} }),
                         always_on: field("item_always_on", { boolean: {} }),
                         running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
+                        alerts: field("item_alerts", { boolean: {} }),
+                        washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
                     },
                 },
             },
@@ -94,6 +96,20 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
                     },
                 },
                 choice("extras_position", ["below", "tabs"]),
+                { name: "baseline_always_on", selector: { boolean: {} } },
+                {
+                    name: "alert_types",
+                    selector: {
+                        select: {
+                            multiple: true,
+                            mode: "list",
+                            options: ["unavailable", "more", "less"].map((value) => ({
+                                value,
+                                label: text(`editor.alert_types_${value}`),
+                            })),
+                        },
+                    },
+                },
             ],
         },
         ...rowStepSchema(config, text),
@@ -155,7 +171,9 @@ export class PowerConsumersCardEditor extends LitElement {
         }
         if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
         if (config.show !== "fold" || config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
-        for (const key of ["group_by_area", "toggles", "chart"] as const) {
+        // All three kinds are the default, so a full list is left out.
+        if (config.alert_types?.length === 3) delete config.alert_types;
+        for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"] as const) {
             if (config[key] === false) delete config[key];
         }
         for (const key of ["title", "areas", "entities", "exclude", "house_total", "extras"] as const) {

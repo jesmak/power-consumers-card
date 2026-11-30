@@ -22,8 +22,50 @@ export interface Consumer {
     switch?: string;
     alwaysOn: boolean;
     running?: string;
+    /** Whether the alerts extra looks at it. */
+    alerts: boolean;
+    /** The entities of the WashData appliance that runs on it, by their translation keys. */
+    washdata?: WashData;
     /** Its place in the configuration, for the fixed order. */
     order: number;
+}
+
+/** The entities of a WashData appliance the card shows, found on its device by their translation keys. */
+export interface WashData {
+    running?: string;
+    state?: string;
+    program?: string;
+    remaining?: string;
+    progress?: string;
+    phase?: string;
+    elapsed?: string;
+}
+
+const WASHDATA_KEYS: Record<string, keyof WashData> = {
+    running: "running",
+    washer_state: "state",
+    washer_program: "program",
+    time_remaining: "remaining",
+    cycle_progress: "progress",
+    current_phase: "phase",
+    elapsed_time: "elapsed",
+};
+
+/**
+ * A WashData appliance's entities, on the device given, or on the power sensor's own device when that is WashData's.
+ * Undefined when neither is.
+ */
+export function washdataOf(hass: HomeAssistant, entity: string, device?: string): WashData | undefined {
+    const own = hass.entities?.[entity];
+    const id = device ?? (own?.platform === "ha_washdata" ? own.device_id : undefined);
+    if (!id || !hass.entities) return undefined;
+    const found: WashData = {};
+    for (const entry of Object.values(hass.entities)) {
+        if (entry?.device_id !== id || entry.platform !== "ha_washdata" || !entry.translation_key) continue;
+        const key = WASHDATA_KEYS[entry.translation_key];
+        if (key && (key !== "running" || entry.entity_id.startsWith("binary_sensor."))) found[key] = entry.entity_id;
+    }
+    return Object.keys(found).length ? found : undefined;
 }
 
 const WATTS: Record<string, number> = { mW: 0.001, W: 1, kW: 1000, MW: 1_000_000 };
@@ -99,6 +141,7 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
         const state = hass.states[item.entity];
         if (excluded.has(item.entity) || !state) continue;
         const area = areaOf(hass, item.entity);
+        const washdata = washdataOf(hass, item.entity, item.washdata);
         consumers.push({
             entity: item.entity,
             name: item.name || name(state),
@@ -108,7 +151,9 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
             power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
             switch: item.toggle === false ? undefined : (item.switch ?? switchOf(hass, item.entity)),
             alwaysOn: item.always_on === true,
-            running: item.running,
+            running: item.running ?? washdata?.running,
+            alerts: item.alerts !== false,
+            washdata,
             order: consumers.length,
         });
     }

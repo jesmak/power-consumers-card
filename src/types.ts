@@ -14,6 +14,10 @@ export interface ItemConfig {
     always_on?: boolean;
     /** A binary sensor that is on while the appliance runs, for the devices extra. */
     running?: string;
+    /** False leaves the consumer out of the alerts extra, such as an appliance not used every day. */
+    alerts?: boolean;
+    /** A WashData appliance's device id, whose cycle the row shows. A consumer that is WashData's own power sensor needs none. */
+    washdata?: string;
 }
 
 export type ShowMode = "all" | "top" | "fold";
@@ -22,6 +26,7 @@ export type RowStyle = "bar" | "blocks";
 export type RoomsMode = "pills" | "tiles" | "none";
 export type Extra = "devices" | "baseline" | "share" | "alerts";
 export type ExtrasPosition = "below" | "tabs";
+export type AlertType = "unavailable" | "more" | "less";
 
 export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicatorConfig {
     type: string;
@@ -44,4 +49,8 @@ export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicator
     house_total?: string;
     extras?: Extra[];
     extras_position?: ExtrasPosition;
+    /** Whether the night-time draw counts the consumers marked always on. */
+    baseline_always_on?: boolean;
+    /** What the alerts extra lists: consumers without a reading, and those that used more or less than usual. */
+    alert_types?: AlertType[];
 }

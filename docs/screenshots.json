@@ -122,7 +122,7 @@
             }
         },
         "sensor.washer_power": {
-            "state": "64",
+            "state": "420",
             "attributes": {
                 "device_class": "power",
                 "unit_of_measurement": "W",
@@ -203,6 +203,42 @@
                 "unit_of_measurement": "W",
                 "state_class": "measurement",
                 "friendly_name": "Kitchen lights Power"
+            }
+        },
+        "binary_sensor.washing_machine_running": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Washing machine running"
+            }
+        },
+        "sensor.washing_machine_state": {
+            "state": "running",
+            "attributes": {
+                "friendly_name": "Washing machine washer state"
+            }
+        },
+        "sensor.washing_machine_program": {
+            "state": "Cotton 60",
+            "attributes": {
+                "friendly_name": "Washing machine washer program"
+            }
+        },
+        "sensor.washing_machine_time_remaining": {
+            "state": "42",
+            "attributes": {
+                "friendly_name": "Washing machine time remaining"
+            }
+        },
+        "sensor.washing_machine_progress": {
+            "state": "58",
+            "attributes": {
+                "friendly_name": "Washing machine cycle progress"
+            }
+        },
+        "sensor.washing_machine_phase": {
+            "state": "Rinse",
+            "attributes": {
+                "friendly_name": "Washing machine current phase"
             }
         },
         "sensor.home_power": {
@@ -337,6 +373,36 @@
             "device_id": "kitchen_lights",
             "platform": "demo",
             "name": "Power"
+        },
+        "binary_sensor.washing_machine_running": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "running"
+        },
+        "sensor.washing_machine_state": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "washer_state"
+        },
+        "sensor.washing_machine_program": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "washer_program"
+        },
+        "sensor.washing_machine_time_remaining": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "time_remaining"
+        },
+        "sensor.washing_machine_progress": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "cycle_progress"
+        },
+        "sensor.washing_machine_phase": {
+            "device_id": "washdata_washer",
+            "platform": "ha_washdata",
+            "translation_key": "current_phase"
         }
     },
     "devices": {
@@ -409,6 +475,11 @@
             "name": "Kitchen lights",
             "name_by_user": null,
             "area_id": "kitchen"
+        },
+        "washdata_washer": {
+            "name": "Washing machine cycle",
+            "name_by_user": null,
+            "area_id": "utility"
         }
     },
     "areas": {
@@ -3410,6 +3481,11 @@
                     {
                         "entity": "sensor.router_power",
                         "toggle": false
+                    },
+                    {
+                        "entity": "sensor.washer_power",
+                        "washdata": "washdata_washer",
+                        "alerts": false
                     }
                 ],
                 "title": "Power",
@@ -3440,6 +3516,11 @@
                     {
                         "entity": "sensor.router_power",
                         "toggle": false
+                    },
+                    {
+                        "entity": "sensor.washer_power",
+                        "washdata": "washdata_washer",
+                        "alerts": false
                     }
                 ],
                 "title": "Power",
@@ -3470,6 +3551,11 @@
                     {
                         "entity": "sensor.router_power",
                         "toggle": false
+                    },
+                    {
+                        "entity": "sensor.washer_power",
+                        "washdata": "washdata_washer",
+                        "alerts": false
                     }
                 ],
                 "title": "Power",

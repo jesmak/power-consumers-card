@@ -7,12 +7,14 @@ export interface HassEntity {
     attributes: Record<string, unknown>;
 }
 
-/** An entity's entry in the registry, as the frontend hands it to cards. It carries no translation key or unique id. */
+/** An entity's entry in the registry, as the frontend hands it to cards. It carries no unique id. */
 export interface HassEntityEntry {
     entity_id: string;
     device_id?: string | null;
     area_id?: string | null;
     platform?: string;
+    /** The key the integration names the entity by, the same in every language. */
+    translation_key?: string;
     hidden?: boolean;
     entity_category?: "config" | "diagnostic" | null;
     /** The entity's own name. Missing when it is named after its device alone, as a plug's main switch is. */
@@ -59,6 +61,8 @@ export interface HomeAssistant {
     callWS<T>(message: Record<string, unknown>): Promise<T>;
     /** Present in Home Assistant 2025.10 and later. */
     formatEntityName?(state: HassEntity, parts: NamePart[]): string;
+    /** A state as the frontend shows it, translated. */
+    formatEntityState?(state: HassEntity): string;
 }
 
 export interface LovelaceCardConfig {
