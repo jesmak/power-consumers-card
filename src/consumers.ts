@@ -26,6 +26,8 @@ export interface Consumer {
     alerts: boolean;
     /** The entities of the WashData appliance that runs on it, by their translation keys. */
     washdata?: WashData;
+    /** The watts the line of the last 24 hours reaches its top at at the least. */
+    chartMax?: number;
     /** Its place in the configuration, for the fixed order. */
     order: number;
 }
@@ -154,6 +156,7 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
             running: item.running ?? washdata?.running,
             alerts: item.alerts !== false,
             washdata,
+            chartMax: typeof item.chart_max === "number" && item.chart_max > 0 ? item.chart_max : undefined,
             order: consumers.length,
         });
     }

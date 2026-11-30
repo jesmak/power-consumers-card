@@ -63,6 +63,7 @@ masonry view or a stack.
 | `row_style`          | string  | A row's graph. `bar` draws a bar of the draw now and a line of the last 24 hours, `blocks` a block for each hour, coloured by what was drawn                                                                                                                          | `bar`                                                                           |
 | `group_by_area`      | boolean | Groups the rows by area, each group under its area's name and total                                                                                                                                                                                                   | `false`                                                                         |
 | `toggles`            | boolean | Makes each row's round icon a power button for its switch, green while the switch is on. A row whose switch the card doesn't know shows its icon faded                                                                                                                | `false`                                                                         |
+| `chart_max`          | number  | The watts at which every consumer's line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line. A consumer's own `chart_max` wins                                                                                    | The most drawn                                                                  |
 | `rooms`              | string  | The areas above the list, as `pills` or `tiles` with each one's draw. Choosing one shows only its consumers. `none` leaves them out                                                                                                                                   | `none`                                                                          |
 | `chart`              | boolean | A chart of the consumers' draw hour by hour over the last 24 hours, with the whole home's behind it when `house_total` is set                                                                                                                                         | `false`                                                                         |
 | `house_total`        | string  | A power sensor for the whole home, such as an electricity meter reader's. The status line, the chart and the share extra compare the consumers with it                                                                                                                |                                                                                 |
@@ -78,17 +79,18 @@ masonry view or a stack.
 
 A consumer in `entities` can be an object with these:
 
-| Name        | Type    | Description                                                                                         | Default                               |
-| ----------- | ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `entity`    | string  | The power sensor                                                                                    | required                              |
-| `name`      | string  | The name shown                                                                                      | The device's name, or the entity's    |
-| `icon`      | string  | The icon shown                                                                                      | The switch's icon, or the sensor's    |
-| `switch`    | string  | The switch or light the row's power button turns                                                    | The device's own switch (see below)   |
-| `toggle`    | boolean | `false` keeps the row's icon from turning its switch, such as for a fridge                          | `true`                                |
-| `always_on` | boolean | Runs all the time by design, such as a fridge or a heat pump, so the `baseline` extra leaves it out | `false`                               |
-| `running`   | string  | A binary sensor that is on while the appliance runs, for the `devices` extra                        |                                       |
-| `alerts`    | boolean | `false` leaves the consumer out of the `alerts` extra, such as an appliance not used every day      | `true`                                |
-| `washdata`  | string  | A [WashData](#washdata) appliance's device id, whose cycle the row shows while it runs              | The power sensor's own, if WashData's |
+| Name        | Type    | Description                                                                                                                        | Default                               |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `entity`    | string  | The power sensor                                                                                                                   | required                              |
+| `name`      | string  | The name shown                                                                                                                     | The device's name, or the entity's    |
+| `icon`      | string  | The icon shown                                                                                                                     | The switch's icon, or the sensor's    |
+| `switch`    | string  | The switch or light the row's power button turns                                                                                   | The device's own switch (see below)   |
+| `toggle`    | boolean | `false` keeps the row's icon from turning its switch, such as for a fridge                                                         | `true`                                |
+| `always_on` | boolean | Runs all the time by design, such as a fridge or a heat pump, so the `baseline` extra leaves it out                                | `false`                               |
+| `running`   | string  | A binary sensor that is on while the appliance runs, for the `devices` extra                                                       |                                       |
+| `alerts`    | boolean | `false` leaves the consumer out of the `alerts` extra, such as an appliance not used every day                                     | `true`                                |
+| `washdata`  | string  | A [WashData](#washdata) appliance's device id, whose cycle the row shows while it runs                                             | The power sensor's own, if WashData's |
+| `chart_max` | number  | The watts at which the line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line | The most drawn                        |
 
 The card finds a consumer's switch on the power sensor's device. It takes the device's switch or light that is no
 setting and has no name of its own, as a plug's main switch has none, and a switch over a light made of it. A device
@@ -123,8 +125,8 @@ for Home Assistant to keep its statistics. Most integrations set it.
 
 - **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
   stood. Any binary sensor works, such as a threshold helper on the plug's power or an appliance's own integration.
-- **`baseline`** is what the consumers draw all night: for each, its lowest hourly mean between 02 and 05 over the last
-  seven nights, the middle night of them, so one night of laundry doesn't decide it. Consumers marked `always_on` are
+- **`baseline`** is what the consumers draw all night. For each, it takes the lowest hourly mean between 02 and 05 of
+  each of the last seven nights, and of those the middle night, so one night of laundry doesn't decide it. Consumers marked `always_on` are
   left out unless `baseline_always_on` is set. It adds them up and tells what that comes to in a year.
 - **`share`** is the consumers' energy over the last 24 hours against the whole home's, with the four largest by name.
   It needs `house_total`.

@@ -82,6 +82,11 @@ export class SideScroll implements ReactiveController {
         }
     }
 
+    /** A host moved back into the page observes its rows again, as disconnecting it stopped every observation. */
+    public hostConnected(): void {
+        for (const row of this.rows()) this.resizes?.observe(row);
+    }
+
     public hostDisconnected(): void {
         this.resizes?.disconnect();
     }

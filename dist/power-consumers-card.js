@@ -713,6 +713,7 @@ var c4 = e5(class extends i5 {
 // src/const.ts
 var CARD_VERSION = "1.0.0";
 var DEFAULT_SCROLL_INDICATOR = "both";
+var HOT_W = 300;
 var DEFAULT_IDLE_BELOW = 10;
 var DEFAULT_TOP_COUNT = 6;
 var NIGHT_HOURS = [2, 3, 4];
@@ -801,6 +802,7 @@ function consumersOf(hass, config, name) {
       running: item.running ?? washdata?.running,
       alerts: item.alerts !== false,
       washdata,
+      chartMax: typeof item.chart_max === "number" && item.chart_max > 0 ? item.chart_max : void 0,
       order: consumers.length
     });
   }
@@ -1110,6 +1112,8 @@ var en_default = {
     item_alerts_helper: "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
     item_washdata: "WashData appliance",
     item_washdata_helper: "Shows the appliance's program, time left and progress on the row while it runs. Not needed when the power sensor is WashData's own",
+    item_chart_max: "Line's top at least",
+    item_chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
     exclude: "Leave out",
     exclude_helper: "Power sensors from the areas that aren't shown",
     rows_section: "Rows",
@@ -1127,7 +1131,9 @@ var en_default = {
     row_style_blocks: "Hour blocks",
     group_by_area: "Group by area",
     toggles: "Toggles",
-    toggles_helper: "A toggle for each consumer whose switch the card knows",
+    toggles_helper: "Each row's round icon turns the consumer's switch, when the card knows it",
+    chart_max: "Line's top at least",
+    chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
     top_section: "Above the rows",
     rooms: "Rooms",
     rooms_helper: "Choosing a room shows only its consumers",
@@ -1228,6 +1234,8 @@ var fi_default = {
     item_alerts_helper: "Pois p\xE4\xE4lt\xE4 j\xE4tt\xE4\xE4 kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei k\xE4ytet\xE4 joka p\xE4iv\xE4",
     item_washdata: "WashData-laite",
     item_washdata_helper: "N\xE4ytt\xE4\xE4 laitteen k\xE4ydess\xE4 sen ohjelman, j\xE4ljell\xE4 olevan ajan ja edistymisen rivill\xE4. Ei tarvita, kun tehoanturi on WashDatan oma",
+    item_chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
+    item_chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
     exclude: "J\xE4t\xE4 pois",
     exclude_helper: "Alueiden tehoanturit, joita ei n\xE4ytet\xE4",
     rows_section: "Rivit",
@@ -1245,7 +1253,9 @@ var fi_default = {
     row_style_blocks: "Tuntilohkot",
     group_by_area: "Ryhmittele alueittain",
     toggles: "Kytkimet",
-    toggles_helper: "Kytkin jokaiselle kuluttajalle, jonka kytkimen kortti tuntee",
+    toggles_helper: "Rivin py\xF6re\xE4 kuvake kytkee kuluttajan p\xE4\xE4lle ja pois, kun kortti tuntee sen kytkimen",
+    chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
+    chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
     top_section: "Rivien yl\xE4puolella",
     rooms: "Huoneet",
     rooms_helper: "Huoneen valinta n\xE4ytt\xE4\xE4 vain sen kuluttajat",
@@ -1445,7 +1455,8 @@ function schema(config, text) {
             always_on: field("item_always_on", { boolean: {} }),
             running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
             alerts: field("item_alerts", { boolean: {} }),
-            washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } })
+            washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
+            chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } })
           }
         }
       }
@@ -1462,7 +1473,8 @@ function schema(config, text) {
         choice("sort", ["power", "fixed"]),
         choice("row_style", ["bar", "blocks"]),
         { name: "group_by_area", selector: { boolean: {} } },
-        { name: "toggles", selector: { boolean: {} } }
+        { name: "toggles", selector: { boolean: {} } },
+        { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } }
       ]
     },
     {
@@ -1547,7 +1559,10 @@ var PowerConsumersCardEditor = class extends i4 {
     const config = tidyScrollIndicator(tidyRowStep({ ...event.detail.value }), DEFAULT_SCROLL_INDICATOR);
     const empty = (value) => value === void 0 || value === null || String(value) === "" || Array.isArray(value) && value.length === 0;
     config.entities = (config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((item) => Boolean(item?.entity)).map((item) => {
-      const kept = Object.fromEntries(Object.entries(item).filter(([, value]) => !empty(value)));
+      const defaultItem = { toggle: true, always_on: false, alerts: true };
+      const kept = Object.fromEntries(
+        Object.entries(item).filter(([key, value]) => !empty(value) && defaultItem[key] !== value)
+      );
       return Object.keys(kept).length === 1 ? kept.entity : kept;
     });
     const defaults = { show: "all", sort: "power", row_style: "bar", rooms: "none", extras_position: "below" };
@@ -1560,7 +1575,8 @@ var PowerConsumersCardEditor = class extends i4 {
     for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) {
       if (config[key] === false) delete config[key];
     }
-    for (const key of ["title", "areas", "entities", "exclude", "house_total", "extras"]) {
+    if (config.title == null) delete config.title;
+    for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max"]) {
       if (empty(config[key])) delete config[key];
     }
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
@@ -1645,6 +1661,10 @@ var SideScroll = class {
       }
       markSides(row);
     }
+  }
+  /** A host moved back into the page observes its rows again, as disconnecting it stopped every observation. */
+  hostConnected() {
+    for (const row of this.rows()) this.resizes?.observe(row);
   }
   hostDisconnected() {
     this.resizes?.disconnect();
@@ -1784,6 +1804,16 @@ var PowerConsumersCard = class extends i4 {
     if (!config || config.areas !== void 0 && !Array.isArray(config.areas) || config.entities !== void 0 && !Array.isArray(config.entities) || config.exclude !== void 0 && !Array.isArray(config.exclude) || config.extras !== void 0 && !Array.isArray(config.extras)) {
       throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
     }
+    const choices = [
+      [config.show, ["all", "top", "fold"]],
+      [config.sort, ["power", "fixed"]],
+      [config.row_style, ["bar", "blocks"]],
+      [config.rooms, ["pills", "tiles", "none"]],
+      [config.extras_position, ["below", "tabs"]]
+    ];
+    if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) {
+      throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+    }
     if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
     if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
     if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
@@ -1806,6 +1836,7 @@ var PowerConsumersCard = class extends i4 {
       if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
       this.requestUpdate();
     }, 6e4);
+    this.requestUpdate();
   }
   disconnectedCallback() {
     super.disconnectedCallback();
@@ -1849,13 +1880,11 @@ var PowerConsumersCard = class extends i4 {
         units: { power: "W" }
       });
       this.hours = new Map(Object.entries(rows).map(([id, list]) => [id, hourlyOf(list)]));
-      this.fetchedFor = ids;
-      this.fetchedAt = now;
     } catch (error) {
       console.warn("power-consumers-card: no statistics", error);
+    } finally {
       this.fetchedFor = ids;
       this.fetchedAt = now;
-    } finally {
       this.fetching = false;
     }
   }
@@ -1976,7 +2005,7 @@ var PowerConsumersCard = class extends i4 {
   header(all, house) {
     const config = this.config;
     const total = totalPower(all);
-    const active = all.filter((c5) => c5.power === null || c5.power >= idleBelow(config)).length;
+    const active = all.filter((c5) => c5.power !== null && c5.power >= idleBelow(config)).length;
     const parts = [this.format(this.text("common.active"), { count: active })];
     if (house !== null && house > 0) {
       parts.push(this.format(this.text("common.home_share"), { home: this.power(house), share: Math.round(total / house * 100) }));
@@ -2088,16 +2117,16 @@ var PowerConsumersCard = class extends i4 {
   row(consumer, scale, now) {
     const config = this.config;
     const power = consumer.power;
-    const kind = power === null ? "na" : power >= 300 ? "hot" : power >= idleBelow(config) ? "active" : "idle";
+    const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
     const day = lastDay(this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map(), now, power);
     const energy = lastDayEnergy(day, now);
-    const width = power ? Math.min(100, Math.max(2, Math.log10(1 + power) / Math.log10(1 + scale) * 100)) : 0;
+    const width = power && power > 0 ? Math.min(100, Math.max(2, Math.log10(1 + power) / Math.log10(1 + scale) * 100)) : 0;
     const switchState = consumer.switch ? this.hass.states[consumer.switch] : void 0;
     const toggleable = Boolean(switchState && switchState.state !== "unavailable");
     const iconState = switchState ?? this.hass.states[consumer.entity];
     const graph = config.row_style === "blocks" ? b2`<span class="blocks"
                       >${day.map((v3, i7) => b2`<i style="background: ${this.heat(v3)}" title=${this.hourTitle(now, i7, v3)}></i>`)}</span
-                  >` : b2`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day)}`;
+                  >` : b2`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day, consumer.chartMax ?? config.chart_max)}`;
     const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
     const button = config.toggles ? b2`<button
                   class="icon power-button ${toggleable ? switchState.state === "on" ? "on" : "off" : "fixed"}"
@@ -2256,8 +2285,9 @@ var PowerConsumersCard = class extends i4 {
     }
     return items.length ? b2`${items}` : b2`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
   }
-  spark(values) {
-    const max = Math.max(1, ...values);
+  /** The line of the last 24 hours, its top at the most drawn or at the consumer's soft maximum, whichever is higher. */
+  spark(values, softMax = 0) {
+    const max = Math.max(1, softMax, ...values);
     const points = values.map((v3, i7) => `${(i7 / 23 * 60).toFixed(1)},${(17 - v3 / max * 15).toFixed(1)}`).join(" ");
     return b2`<svg class="spark" viewBox="0 0 60 18" aria-hidden="true">
             ${w`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}

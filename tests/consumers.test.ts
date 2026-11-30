@@ -209,12 +209,13 @@ describe("unusual", () => {
     });
     afterEach(() => vi.useRealTimers());
 
-    /** Six days before the last 24 hours, each drawing a steady number of watts. */
-    function days(watts: number): Map<number, number> {
-        const now = Date.now();
-        const end = hourStart(now) - 23 * HOUR;
+    /** Days before the last 24 hours, six unless told, each drawing a steady number of watts for so many of its hours. */
+    function days(watts: number, count = 6, perDay = 24): Map<number, number> {
+        const end = hourStart(Date.now()) - 23 * HOUR;
         const hours = new Map<number, number>();
-        for (let h = 1; h <= 6 * 24; h++) hours.set(end - h * HOUR, watts);
+        for (let day = 1; day <= count; day++) {
+            for (let hour = 0; hour < perDay; hour++) hours.set(end - day * 24 * HOUR + hour * HOUR, watts);
+        }
         return hours;
     }
 
@@ -237,6 +238,31 @@ describe("unusual", () => {
 
     it("says nothing without enough days to compare with", () => {
         expect(unusual(new Map(), Date.now(), 5)).toBeUndefined();
+    });
+
+    it("needs three days to compare with", () => {
+        expect(unusual(days(100, 2), Date.now(), 4.8)).toBeUndefined();
+        expect(unusual(days(100, 3), Date.now(), 4.8)).toBeCloseTo(2);
+    });
+
+    it("counts a day only with at least 20 hours of means", () => {
+        expect(unusual(days(100, 6, 19), Date.now(), 4.8)).toBeUndefined();
+        // 20 hours of 100 W is 2 kWh, and 4 kWh twice that.
+        expect(unusual(days(100, 6, 20), Date.now(), 4)).toBeCloseTo(2);
+    });
+
+    it("flags a day of half as much again or more, or two thirds or less", () => {
+        // The earlier days drew 2.4 kWh each.
+        expect(unusual(days(100), Date.now(), 3.6)).toBeCloseTo(1.5);
+        expect(unusual(days(100), Date.now(), 3.55)).toBeUndefined();
+        expect(unusual(days(100), Date.now(), 1.59)).toBeCloseTo(1.59 / 2.4);
+        expect(unusual(days(100), Date.now(), 1.62)).toBeUndefined();
+    });
+
+    it("needs the difference to be at least 0.1 kWh, however large the ratio", () => {
+        // 5 W a day is 0.12 kWh.
+        expect(unusual(days(5), Date.now(), 0.21)).toBeUndefined();
+        expect(unusual(days(5), Date.now(), 0.23)).toBeCloseTo(0.23 / 0.12);
     });
 });
 
@@ -314,5 +340,11 @@ describe("washdataOf", () => {
     it("makes the appliance's running sensor the consumer's, unless one is set", () => {
         const [plug] = consumersOf(withWasher(), { type: "x", entities: [{ entity: "sensor.kettle_power", washdata: "washdata" }] }, name);
         expect(plug!.running).toBe("binary_sensor.washer_running");
+        const [own] = consumersOf(
+            withWasher(),
+            { type: "x", entities: [{ entity: "sensor.kettle_power", washdata: "washdata", running: "binary_sensor.kettle_running" }] },
+            name,
+        );
+        expect(own!.running).toBe("binary_sensor.kettle_running");
     });
 });

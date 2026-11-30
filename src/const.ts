@@ -8,6 +8,9 @@ export const CARD_VERSION = __CARD_VERSION__;
 /** A held card's list shows both its fading edges and a thin scrollbar. */
 export const DEFAULT_SCROLL_INDICATOR: ScrollIndicator = "both";
 
+/** From this many watts a consumer's icon and bar are drawn warm. */
+export const HOT_W = 300;
+
 /** Below this many watts a consumer counts as idle, unless the configuration says otherwise. */
 export const DEFAULT_IDLE_BELOW = 10;
 

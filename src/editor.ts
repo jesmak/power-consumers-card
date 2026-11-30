@@ -49,6 +49,7 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
                         running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
                         alerts: field("item_alerts", { boolean: {} }),
                         washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
+                        chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } }),
                     },
                 },
             },
@@ -68,6 +69,7 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
                 choice("row_style", ["bar", "blocks"]),
                 { name: "group_by_area", selector: { boolean: {} } },
                 { name: "toggles", selector: { boolean: {} } },
+                { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
             ],
         },
         {
@@ -161,7 +163,11 @@ export class PowerConsumersCardEditor extends LitElement {
             .map((entry) => (typeof entry === "string" ? { entity: entry } : entry))
             .filter((item): item is ItemConfig => Boolean(item?.entity))
             .map((item) => {
-                const kept = Object.fromEntries(Object.entries(item).filter(([, value]) => !empty(value))) as unknown as ItemConfig;
+                // A switch turned back to its default is left out too, so the consumer still collapses to its entity.
+                const defaultItem: Record<string, unknown> = { toggle: true, always_on: false, alerts: true };
+                const kept = Object.fromEntries(
+                    Object.entries(item).filter(([key, value]) => !empty(value) && defaultItem[key] !== value),
+                ) as unknown as ItemConfig;
                 return Object.keys(kept).length === 1 ? kept.entity : kept;
             });
         // The defaults are left out, and so is what an option not chosen would only carry along.
@@ -176,7 +182,9 @@ export class PowerConsumersCardEditor extends LitElement {
         for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"] as const) {
             if (config[key] === false) delete config[key];
         }
-        for (const key of ["title", "areas", "entities", "exclude", "house_total", "extras"] as const) {
+        // An empty title is kept, as it hides the header. Only a title never set is left out.
+        if (config.title == null) delete config.title;
+        for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max"] as const) {
             if (empty(config[key])) delete config[key];
         }
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));

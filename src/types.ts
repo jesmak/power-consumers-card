@@ -18,6 +18,8 @@ export interface ItemConfig {
     alerts?: boolean;
     /** A WashData appliance's device id, whose cycle the row shows. A consumer that is WashData's own power sensor needs none. */
     washdata?: string;
+    /** Watts the line of the last 24 hours reaches its top at, unless more was drawn, so a standby's few watts stay flat. */
+    chart_max?: number;
 }
 
 export type ShowMode = "all" | "top" | "fold";
@@ -49,6 +51,8 @@ export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicator
     house_total?: string;
     extras?: Extra[];
     extras_position?: ExtrasPosition;
+    /** Watts every consumer's line of the last 24 hours reaches its top at, at the least, unless it sets its own. */
+    chart_max?: number;
     /** Whether the night-time draw counts the consumers marked always on. */
     baseline_always_on?: boolean;
     /** What the alerts extra lists: consumers without a reading, and those that used more or less than usual. */

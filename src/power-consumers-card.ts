@@ -9,7 +9,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 
-import { CARD_VERSION, DEFAULT_SCROLL_INDICATOR } from "./const";
+import { CARD_VERSION, DEFAULT_SCROLL_INDICATOR, HOT_W } from "./const";
 import {
     areaOf,
     baseline,
@@ -157,6 +157,16 @@ export class PowerConsumersCard extends LitElement {
         ) {
             throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
         }
+        const choices: [unknown, string[]][] = [
+            [config.show, ["all", "top", "fold"]],
+            [config.sort, ["power", "fixed"]],
+            [config.row_style, ["bar", "blocks"]],
+            [config.rooms, ["pills", "tiles", "none"]],
+            [config.extras_position, ["below", "tabs"]],
+        ];
+        if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) {
+            throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+        }
         if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
         if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
         if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
@@ -184,6 +194,8 @@ export class PowerConsumersCard extends LitElement {
             if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
             this.requestUpdate();
         }, 60_000);
+        // A card moved in edit mode is disconnected and connected again, and its observers start over at the next render.
+        this.requestUpdate();
     }
 
     public disconnectedCallback(): void {
@@ -231,14 +243,12 @@ export class PowerConsumersCard extends LitElement {
                 units: { power: "W" },
             });
             this.hours = new Map(Object.entries(rows).map(([id, list]) => [id, hourlyOf(list)]));
-            this.fetchedFor = ids;
-            this.fetchedAt = now;
         } catch (error) {
             // Without statistics the rows still show their draw now, so the card carries on and tries again later.
             console.warn("power-consumers-card: no statistics", error);
+        } finally {
             this.fetchedFor = ids;
             this.fetchedAt = now;
-        } finally {
             this.fetching = false;
         }
     }
@@ -381,7 +391,7 @@ export class PowerConsumersCard extends LitElement {
     private header(all: Consumer[], house: number | null): TemplateResult {
         const config = this.config!;
         const total = totalPower(all);
-        const active = all.filter((c) => c.power === null || c.power >= idleBelow(config)).length;
+        const active = all.filter((c) => c.power !== null && c.power >= idleBelow(config)).length;
         const parts = [this.format(this.text("common.active"), { count: active })];
         if (house !== null && house > 0) {
             parts.push(this.format(this.text("common.home_share"), { home: this.power(house), share: Math.round((total / house) * 100) }));
@@ -532,10 +542,10 @@ export class PowerConsumersCard extends LitElement {
     private row(consumer: Consumer, scale: number, now: number): TemplateResult {
         const config = this.config!;
         const power = consumer.power;
-        const kind = power === null ? "na" : power >= 300 ? "hot" : power >= idleBelow(config) ? "active" : "idle";
+        const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
         const day = lastDay(this.hours.get(consumer.entity) ?? new Map(), now, power);
         const energy = lastDayEnergy(day, now);
-        const width = power ? Math.min(100, Math.max(2, (Math.log10(1 + power) / Math.log10(1 + scale)) * 100)) : 0;
+        const width = power && power > 0 ? Math.min(100, Math.max(2, (Math.log10(1 + power) / Math.log10(1 + scale)) * 100)) : 0;
         const switchState = consumer.switch ? this.hass!.states[consumer.switch] : undefined;
         const toggleable = Boolean(switchState && switchState.state !== "unavailable");
         const iconState = switchState ?? this.hass!.states[consumer.entity];
@@ -544,7 +554,7 @@ export class PowerConsumersCard extends LitElement {
                 ? html`<span class="blocks"
                       >${day.map((v, i) => html`<i style="background: ${this.heat(v)}" title=${this.hourTitle(now, i, v)}></i>`)}</span
                   >`
-                : html`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day)}`;
+                : html`<span class="bar"><i style="width: ${width}%"></i></span>${this.spark(day, consumer.chartMax ?? config.chart_max)}`;
         const icon = html`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
         // With toggles, the round icon is the consumer's power button, coloured by its switch rather than its draw.
         const button = config.toggles
@@ -735,8 +745,9 @@ export class PowerConsumersCard extends LitElement {
         return items.length ? html`${items}` : html`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
     }
 
-    private spark(values: number[]): TemplateResult {
-        const max = Math.max(1, ...values);
+    /** The line of the last 24 hours, its top at the most drawn or at the consumer's soft maximum, whichever is higher. */
+    private spark(values: number[], softMax = 0): TemplateResult {
+        const max = Math.max(1, softMax, ...values);
         const points = values.map((v, i) => `${((i / 23) * 60).toFixed(1)},${(17 - (v / max) * 15).toFixed(1)}`).join(" ");
         return html`<svg class="spark" viewBox="0 0 60 18" aria-hidden="true">
             ${svg`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}
