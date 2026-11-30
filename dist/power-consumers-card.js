@@ -1574,10 +1574,15 @@ var PowerConsumersCard = class extends i4 {
   static getConfigElement() {
     return document.createElement("power-consumers-card-editor");
   }
-  /** All power sensors of the first area that has some, so the card shows something from the card picker. */
+  /** The power sensors of the area that has the most, all shown, so the card shows something from the card picker. */
   static getStubConfig(hass) {
-    const areas = Object.keys(hass?.areas ?? {});
-    return { areas: areas.length ? [areas[0]] : [], show: "fold", rooms: "pills", chart: true };
+    const counts = /* @__PURE__ */ new Map();
+    for (const state of Object.values(hass?.states ?? {})) {
+      const area2 = hass && isPowerSensor(state) ? areaOf(hass, state.entity_id) : void 0;
+      if (area2) counts.set(area2, (counts.get(area2) ?? 0) + 1);
+    }
+    const area = [...counts].sort((a3, b3) => b3[1] - a3[1])[0]?.[0];
+    return { areas: area ? [area] : [], rooms: "pills", chart: true };
   }
   setConfig(config) {
     if (!config || config.areas !== void 0 && !Array.isArray(config.areas) || config.entities !== void 0 && !Array.isArray(config.entities) || config.exclude !== void 0 && !Array.isArray(config.exclude) || config.extras !== void 0 && !Array.isArray(config.extras)) {

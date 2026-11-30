@@ -11,12 +11,14 @@ import { repeat } from "lit/directives/repeat.js";
 
 import { CARD_VERSION, DEFAULT_SCROLL_INDICATOR } from "./const";
 import {
+    areaOf,
     baseline,
     byArea,
     consumersOf,
     hourlyOf,
     hourStart,
     idleBelow,
+    isPowerSensor,
     lastDay,
     lastDayEnergy,
     sorted,
@@ -124,10 +126,15 @@ export class PowerConsumersCard extends LitElement {
         return document.createElement("power-consumers-card-editor");
     }
 
-    /** All power sensors of the first area that has some, so the card shows something from the card picker. */
+    /** The power sensors of the area that has the most, all shown, so the card shows something from the card picker. */
     public static getStubConfig(hass?: HomeAssistant): Record<string, unknown> {
-        const areas = Object.keys(hass?.areas ?? {});
-        return { areas: areas.length ? [areas[0]] : [], show: "fold", rooms: "pills", chart: true };
+        const counts = new Map<string, number>();
+        for (const state of Object.values(hass?.states ?? {})) {
+            const area = hass && isPowerSensor(state) ? areaOf(hass, state!.entity_id) : undefined;
+            if (area) counts.set(area, (counts.get(area) ?? 0) + 1);
+        }
+        const area = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+        return { areas: area ? [area] : [], rooms: "pills", chart: true };
     }
 
     public setConfig(config: PowerConsumersCardConfig): void {
