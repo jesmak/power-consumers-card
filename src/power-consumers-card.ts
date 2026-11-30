@@ -111,6 +111,8 @@ export class PowerConsumersCard extends LitElement {
     private consumers: Consumer[] = [];
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     private showAreas = false;
+    /** Whether any row has a toggle, so a row without one keeps its place empty and the columns line up. */
+    private anyToggle = false;
     private watched: string[] = [];
 
     constructor() {
@@ -198,6 +200,9 @@ export class PowerConsumersCard extends LitElement {
         const ids = [...this.consumers.map((c) => c.entity), this.config.house_total].filter(Boolean).join(",");
         if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
         if (this.room && !this.consumers.some((c) => c.area === this.room)) this.room = undefined;
+        this.anyToggle =
+            Boolean(this.config.toggles) &&
+            this.consumers.some((c) => c.switch && this.hass!.states[c.switch] && this.hass!.states[c.switch]!.state !== "unavailable");
         this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c) => c.area)).size > 1;
     }
 
@@ -507,12 +512,16 @@ export class PowerConsumersCard extends LitElement {
             </button>
             ${
                 toggle
-                    ? html`<ha-switch
-                          .checked=${switchState!.state === "on"}
-                          @change=${() => this.toggle(consumer.switch!)}
-                          aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
-                      ></ha-switch>`
-                    : nothing
+                    ? html`<span class="toggle-slot"
+                          ><ha-switch
+                              .checked=${switchState!.state === "on"}
+                              @change=${() => this.toggle(consumer.switch!)}
+                              aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
+                          ></ha-switch
+                      ></span>`
+                    : this.anyToggle
+                      ? html`<span class="toggle-slot"></span>`
+                      : nothing
             }
         </div>`;
     }
@@ -1038,6 +1047,8 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .energy {
                     grid-area: energy;
+                    /* As wide as the widest usual figure, so every row's bar and line end at the same place. */
+                    min-width: 5.2em;
                     font-size: 12px;
                     color: var(--secondary-text-color);
                     text-align: right;
@@ -1203,6 +1214,12 @@ export class PowerConsumersCard extends LitElement {
                     .row .energy {
                         text-align: left;
                     }
+                }
+                .toggle-slot {
+                    flex: none;
+                    width: 40px;
+                    display: flex;
+                    justify-content: flex-end;
                 }
                 button:focus-visible {
                     outline: 2px solid var(--pc-accent);

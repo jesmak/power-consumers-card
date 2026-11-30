@@ -1,0 +1,255 @@
+# Power consumers card
+
+Home Assistant dashboard card for what is drawing power, by room, with each consumer's draw now, its last 24 hours
+and the energy used.
+
+[![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-light.png#gh-light-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with a bar, a line of its last 24 hours, its energy and a toggle, under a chart of the plugs against the whole home and room pills, with six idle plugs folded into one line">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-dark.png#gh-dark-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with a bar, a line of its last 24 hours, its energy and a toggle, under a chart of the plugs against the whole home and room pills, with six idle plugs folded into one line">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/tiles-light.png#gh-light-mode-only" width="400" alt="The same plugs as room tiles with each room's draw, and the rows grouped by room, each with a block for every hour of the last 24">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/tiles-dark.png#gh-dark-mode-only" width="400" alt="The same plugs as room tiles with each room's draw, and the rows grouped by room, each with a block for every hour of the last 24">
+</p>
+
+## What is it?
+
+A card for the smart plugs, wall switches and anything else that measures power. Give it whole areas, and every power
+sensor in them is on the card, new devices included as they are added. Or name consumers one by one, with a name, an
+icon or a switch of their own. The card answers what is drawing power now, where, and what it has drawn over the last
+day.
+
+Each consumer shows its draw now, a bar on a scale that keeps small draws visible beside large ones, its last 24 hours
+as a line or as a block for each hour, the energy it has used in them, and a toggle for its switch. Above the list, the
+rooms can be pills or tiles that show only one room's consumers, and a chart shows the consumers' draw over the day
+against the whole home's. Extras below the list or in tabs show running appliances, what is drawn all night, the
+consumers' share of the home and what stands out from the days before.
+
+It reads only Home Assistant's own data, the power sensors' states and the recorder's long-term statistics. No
+integration is needed beyond whatever measures the power.
+
+## Installation
+
+### With the Marketplace
+
+1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/power-consumers-card`
+2. Open Power consumers card in the Marketplace and choose Install
+3. Refresh your browser
+
+### Manual
+
+1. Take `dist/power-consumers-card.js` from the source code of the [latest release][releases] and copy it to the
+   `config/www` folder of your Home Assistant installation
+2. In Home Assistant settings, open dashboards, click the three dots at the top right and open resources
+3. Add a new resource with the path `/local/power-consumers-card.js` and type JavaScript
+4. Refresh your browser
+
+## Options
+
+Every option can be set in the card's visual editor, except `height_mode`, `height` and `max_height`, which are set in
+YAML. In a sections view the layout tab sets the card's height. They are for where there is no layout tab, such as a
+masonry view or a stack.
+
+| Name               | Type    | Description                                                                                                                                                                                                                                                           | Default                                                                         |
+| ------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `title`            | string  | The card's title. An empty title leaves the header out, and the status line stays                                                                                                                                                                                     | Power consumers                                                                 |
+| `areas`            | list    | Area ids. Every power sensor in them is a consumer, by its own area or its device's, so new devices come along by themselves                                                                                                                                          |                                                                                 |
+| `entities`         | list    | Consumers named one by one, each a power sensor's entity id or an object with the options below. They come first, in their order, before the areas' consumers                                                                                                         |                                                                                 |
+| `exclude`          | list    | Power sensors from the areas that aren't shown, such as a meter's (see [Meters in an area](#meters-in-an-area))                                                                                                                                                       |                                                                                 |
+| `show`             | string  | Which rows are shown. `all`, `top` the largest by `count`, or `fold` with the idle ones folded into one line under the list. An unavailable consumer is never idle                                                                                                    | `all`                                                                           |
+| `count`            | number  | How many consumers `top` shows                                                                                                                                                                                                                                        | 6                                                                               |
+| `idle_below`       | number  | Below this many watts a consumer is idle, for `fold`                                                                                                                                                                                                                  | 10                                                                              |
+| `sort`             | string  | `power` sorts by the draw now, `fixed` keeps the order of `entities` and then of `areas`                                                                                                                                                                              | `power`                                                                         |
+| `row_style`        | string  | A row's graph. `bar` draws a bar of the draw now and a line of the last 24 hours, `blocks` a block for each hour, coloured by what was drawn                                                                                                                          | `bar`                                                                           |
+| `group_by_area`    | boolean | Groups the rows by area, each group under its area's name and total                                                                                                                                                                                                   | `false`                                                                         |
+| `toggles`          | boolean | A toggle on each row whose switch the card knows                                                                                                                                                                                                                      | `false`                                                                         |
+| `rooms`            | string  | The areas above the list, as `pills` or `tiles` with each one's draw. Choosing one shows only its consumers. `none` leaves them out                                                                                                                                   | `none`                                                                          |
+| `chart`            | boolean | A chart of the consumers' draw hour by hour over the last 24 hours, with the whole home's behind it when `house_total` is set                                                                                                                                         | `false`                                                                         |
+| `house_total`      | string  | A power sensor for the whole home, such as an electricity meter reader's. The status line, the chart and the share extra compare the consumers with it                                                                                                                |                                                                                 |
+| `extras`           | list    | Any of `devices`, `baseline`, `share` and `alerts` (see [Extras](#extras))                                                                                                                                                                                            |                                                                                 |
+| `extras_position`  | string  | `below` puts the extras under the list, `tabs` in tabs beside it                                                                                                                                                                                                      | `below`                                                                         |
+| `height_mode`      | string  | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. In `fixed` and `max` the list scrolls. A height in grid rows, set in the layout tab of a sections view, is used instead                           | `fixed` when `height` is set, `max` when only `max_height` is, otherwise `auto` |
+| `height`           | number  | The card's height in pixels, for `fixed`                                                                                                                                                                                                                              |                                                                                 |
+| `max_height`       | number  | The card's greatest height in pixels, for `max`                                                                                                                                                                                                                       |                                                                                 |
+| `row_step`         | string  | How the card rounds its height on automatic rows in a sections view, with `height_mode` `auto` or `max`. `full` rounds up to whole rows and `half` to half rows, which saves space but may leave the cards under it half a row off the rows of the sections beside it | `full`                                                                          |
+| `scroll_indicator` | string  | How the list shows that there is more when it scrolls in a card held to a height. `both` fades the edges where it runs on and shows a thin scrollbar, `fade` only fades the edges, `scrollbar` only shows the scrollbar                                               | `both`                                                                          |
+
+A consumer in `entities` can be an object with these:
+
+| Name        | Type    | Description                                                                                         | Default                             |
+| ----------- | ------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `entity`    | string  | The power sensor                                                                                    | required                            |
+| `name`      | string  | The name shown                                                                                      | The device's name, or the entity's  |
+| `icon`      | string  | The icon shown                                                                                      | The switch's icon, or the sensor's  |
+| `switch`    | string  | The switch or light the row's toggle turns                                                          | The device's own switch (see below) |
+| `toggle`    | boolean | `false` keeps the row's toggle away, such as for a fridge                                           | `true`                              |
+| `always_on` | boolean | Runs all the time by design, such as a fridge or a heat pump, so the `baseline` extra leaves it out | `false`                             |
+| `running`   | string  | A binary sensor that is on while the appliance runs, for the `devices` extra                        |                                     |
+
+The card finds a consumer's switch on the power sensor's device. It takes the device's switch or light that is no
+setting and has no name of its own, as a plug's main switch has none, and a switch over a light made of it. A device with several, such as
+a two-gang wall switch, gets no toggle unless `switch` names one.
+
+## What it shows
+
+The header has the title, the consumers' draw added up and a status line with how many are drawing, and with
+`house_total`, the whole home's draw and the consumers' share of it.
+
+A row is a consumer, with its icon, its name, its area when the card shows more than one, its draw now and its energy
+over the last 24 hours. With `row_style: bar`, a bar shows the draw now on a logarithmic scale, so a 5 W router stays
+visible beside an 800 W dryer, warm from 300 W up, and a line shows the last 24 hours. With `blocks`, each of the 24
+hours is a block, faint for nothing drawn, in the theme's accent for small draws and warm for large ones. Tapping a row
+opens the power sensor's details. A consumer without a reading says so and is never folded away.
+
+The last 24 hours come from the recorder's long-term statistics of each power sensor, its mean for every hour, with
+the hour under way as the sensor's reading now. The energy is worked out from those means, never from an energy
+sensor, so it stays right even when a device reports its energy wrong. A power sensor needs `state_class: measurement`
+for Home Assistant to keep its statistics. Most integrations set it.
+
+### Extras
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-light.png#gh-light-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the home, 54 % of 47.1 kWh, and a washing machine drawing 337 % more than usual">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-dark.png#gh-dark-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the home, 54 % of 47.1 kWh, and a washing machine drawing 337 % more than usual">
+</p>
+
+- **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
+  stood. Any binary sensor works, such as a threshold helper on the plug's power or an appliance's own integration.
+- **`baseline`** is what the consumers draw all night: for each, its lowest hourly mean between 02 and 05 over the last
+  seven nights, the middle night of them, so one night of laundry doesn't decide it. Consumers marked `always_on` are
+  left out. It adds them up and tells what that comes to in a year.
+- **`share`** is the consumers' energy over the last 24 hours against the whole home's, with the four largest by name.
+  It needs `house_total`.
+- **`alerts`** lists consumers without a reading, and those whose last 24 hours used at least half as much again as an
+  average day of the week before, or at most two thirds of it, when that is also at least 0.1 kWh off.
+
+### Meters in an area
+
+A power sensor in an area is taken as a consumer whatever it measures. An electricity meter reader, a charger that
+reports its power in two units, or an appliance whose own integration reports the power its plug already measures, are
+in the area too, and would be counted. Leave them out with `exclude`, and give the meter as `house_total` instead. Home
+Assistant has no reliable way to tell a whole home's or a phase's total from a consumer, so the card doesn't guess.
+
+## Sizes
+
+The card takes a whole section by default and can be made as narrow as three quarters of one. Under 280 pixels, a
+row's name takes the row's width beside the icon, its draw and energy go under it, and the bar under them, without the
+line of the last 24 hours or the area. Names wrap when they are long.
+
+Held to a height, by `height_mode` or by rows in a sections view, the header, the status line, the chart, the room pills
+and the tabs stay in view and the list scrolls below them, with the room tiles, the line of idle consumers and the
+extras under the list. Names then keep to one line each, cut short with an ellipsis, with the whole name as a tooltip.
+The card never gets lower than these and one row need, which is three rows in a sections view, four with the chart.
+
+On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
+`row_step: half` half rows. The room left over goes to the chart, or without one between the parts. With
+`max_height`, it grows the same way up to that height rounded down to its rows.
+
+## Examples
+
+### A home's plugs, the meter left out
+
+```yaml
+type: custom:power-consumers-card
+title: Power
+areas:
+  - living_room
+  - kitchen
+  - office
+  - utility_room
+exclude:
+  - sensor.meter_power
+house_total: sensor.meter_power
+show: fold
+rooms: pills
+chart: true
+toggles: true
+entities:
+  - entity: sensor.fridge_power
+    toggle: false
+    always_on: true
+```
+
+### The largest consumers and the extras in tabs
+
+```yaml
+type: custom:power-consumers-card
+title: Right now
+areas:
+  - living_room
+  - kitchen
+  - office
+show: top
+count: 5
+house_total: sensor.meter_power
+extras:
+  - baseline
+  - share
+  - alerts
+extras_position: tabs
+```
+
+### Appliances with a running sensor
+
+```yaml
+type: custom:power-consumers-card
+title: Appliances
+entities:
+  - entity: sensor.washing_machine_power
+    running: binary_sensor.washing_machine_running
+  - entity: sensor.dryer_power
+    running: binary_sensor.dryer_running
+  - entity: sensor.dishwasher_power
+    running: binary_sensor.dishwasher_running
+extras:
+  - devices
+```
+
+## Translating
+
+The card's texts are in `src/localize/languages/`, one JSON file per language, named by its language code. English
+and Finnish are there. To add a language, copy `en.json`, translate its texts and open a pull request. A file may name
+a region, such as `pt-br.json`. It is used for `pt-BR`, falling back to a file for the language alone (`pt.json`), and
+then to English.
+
+## Development
+
+Requires Node 22.13 or newer.
+
+```
+npm install
+npm run check
+```
+
+`npm run check` typechecks, lints, checks formatting, runs the tests and builds `dist/power-consumers-card.js`, which is
+the file the Marketplace installs and is committed to the repository.
+
+| Path                          | What it contains                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `src/power-consumers-card.ts` | The card itself                                                                                   |
+| `src/editor.ts`               | The visual editor                                                                                 |
+| `src/consumers.ts`            | Choosing the consumers and their switches, the last 24 hours, energy, the baseline and the alerts |
+| `src/height.ts`               | The height mode, shared with the author's other cards                                             |
+| `src/rows.ts`                 | Rounding to the rows of a sections view, shared with the author's other cards                     |
+| `src/fade.ts`                 | The fading edges of what scrolls, shared with the author's other cards                            |
+| `src/localize/languages/`     | The card's texts, one JSON file per language                                                      |
+| `docs/screenshots.json`       | The made-up data the README's screenshots are taken from                                          |
+| `tests/`                      | Tests, run with vitest                                                                            |
+
+## Support
+
+Hey dude! Help me out for a couple of :beers: or a :coffee:!
+
+[![coffee](https://www.buymeacoffee.com/assets/img/custom_images/black_img.png)](https://www.buymeacoffee.com/jesmak)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+[releases-shield]: https://img.shields.io/github/release/jesmak/power-consumers-card.svg?style=for-the-badge
+[release-date-shield]: https://img.shields.io/github/release-date/jesmak/power-consumers-card?style=for-the-badge
+[releases]: https://github.com/jesmak/power-consumers-card/releases
+[downloads-shield]: https://img.shields.io/github/downloads/jesmak/power-consumers-card/total.svg?style=for-the-badge
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
+[marketplace]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=jesmak&repository=power-consumers-card&category=plugin
+[license-shield]: https://img.shields.io/github/license/jesmak/power-consumers-card.svg?style=for-the-badge

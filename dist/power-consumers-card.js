@@ -1564,6 +1564,8 @@ var PowerConsumersCard = class extends i4 {
     this.consumers = [];
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     this.showAreas = false;
+    /** Whether any row has a toggle, so a row without one keeps its place empty and the columns line up. */
+    this.anyToggle = false;
     this.watched = [];
     new ScrollFade(
       this,
@@ -1631,6 +1633,7 @@ var PowerConsumersCard = class extends i4 {
     const ids = [...this.consumers.map((c5) => c5.entity), this.config.house_total].filter(Boolean).join(",");
     if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
     if (this.room && !this.consumers.some((c5) => c5.area === this.room)) this.room = void 0;
+    this.anyToggle = Boolean(this.config.toggles) && this.consumers.some((c5) => c5.switch && this.hass.states[c5.switch] && this.hass.states[c5.switch].state !== "unavailable");
     this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
   }
   /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
@@ -1888,11 +1891,13 @@ var PowerConsumersCard = class extends i4 {
                 <span class="graph">${graph}</span>
                 <span class="energy">${this.energy(energy)}</span>
             </button>
-            ${toggle ? b2`<ha-switch
-                          .checked=${switchState.state === "on"}
-                          @change=${() => this.toggle(consumer.switch)}
-                          aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
-                      ></ha-switch>` : A}
+            ${toggle ? b2`<span class="toggle-slot"
+                          ><ha-switch
+                              .checked=${switchState.state === "on"}
+                              @change=${() => this.toggle(consumer.switch)}
+                              aria-label=${this.format(this.text("common.toggle"), { name: consumer.name })}
+                          ></ha-switch
+                      ></span>` : this.anyToggle ? b2`<span class="toggle-slot"></span>` : A}
         </div>`;
   }
   extra(extra, all, now, house) {
@@ -2384,6 +2389,8 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .energy {
                     grid-area: energy;
+                    /* As wide as the widest usual figure, so every row's bar and line end at the same place. */
+                    min-width: 5.2em;
                     font-size: 12px;
                     color: var(--secondary-text-color);
                     text-align: right;
@@ -2549,6 +2556,12 @@ var PowerConsumersCard = class extends i4 {
                     .row .energy {
                         text-align: left;
                     }
+                }
+                .toggle-slot {
+                    flex: none;
+                    width: 40px;
+                    display: flex;
+                    justify-content: flex-end;
                 }
                 button:focus-visible {
                     outline: 2px solid var(--pc-accent);
