@@ -6,8 +6,8 @@ and the energy used.
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-light.png#gh-light-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with its icon as a power button, a bar, a line of its last 24 hours and its energy, under a chart of the plugs against the whole home and room pills, with six idle plugs folded into one line">
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-dark.png#gh-dark-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with its icon as a power button, a bar, a line of its last 24 hours and its energy, under a chart of the plugs against the whole home and room pills, with six idle plugs folded into one line">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-light.png#gh-light-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with its icon as a power button, a bar, a line of its last 24 hours and its energy, under a chart of the plugs against the total consumption and room pills, with six idle plugs folded into one line">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/list-dark.png#gh-dark-mode-only" width="400" alt="A home's plugs sorted by their draw now, a dryer at 842 W first, each with its icon as a power button, a bar, a line of its last 24 hours and its energy, under a chart of the plugs against the total consumption and room pills, with six idle plugs folded into one line">
 <img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/tiles-light.png#gh-light-mode-only" width="400" alt="The same plugs as room tiles with each room's draw, and the rows grouped by room, each with a block for every hour of the last 24">
 <img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/tiles-dark.png#gh-dark-mode-only" width="400" alt="The same plugs as room tiles with each room's draw, and the rows grouped by room, each with a block for every hour of the last 24">
 </p>
@@ -121,8 +121,8 @@ for Home Assistant to keep its statistics. Most integrations set it.
 ### Extras
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-light.png#gh-light-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the home, 54 % of 47.1 kWh, and a washing machine drawing 337 % more than usual">
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-dark.png#gh-dark-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the home, 54 % of 47.1 kWh, and a washing machine drawing 337 % more than usual">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-light.png#gh-light-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the total consumption, 54 % of 47.1 kWh, and nothing that stands out">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-dark.png#gh-dark-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the total consumption, 54 % of 47.1 kWh, and nothing that stands out">
 </p>
 
 - **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
