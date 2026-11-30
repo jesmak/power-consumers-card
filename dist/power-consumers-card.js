@@ -1545,6 +1545,7 @@ var FETCH_DAYS = 8;
 var EXTRAS = ["devices", "baseline", "share", "alerts"];
 var MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
 var CHART_PX = 56;
+var TABS_PX = 37;
 var px = (value) => parseFloat(value) || 0;
 var CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
 var PowerConsumersCard = class extends i4 {
@@ -1595,7 +1596,8 @@ var PowerConsumersCard = class extends i4 {
     return { columns: 12, min_columns: 9, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
   }
   minimumHeight() {
-    return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0);
+    const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
+    return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? TABS_PX : 0);
   }
   connectedCallback() {
     super.connectedCallback();
@@ -1719,9 +1721,10 @@ var PowerConsumersCard = class extends i4 {
     const tabs = config.extras_position === "tabs" && extras.length > 0;
     const tab = tabs && extras.includes(this.tab) ? this.tab : "list";
     const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
+    const tilesScroll = config.rooms === "tiles" && Boolean(this.heightStyle());
     const classes = [this.heightStyle() && "held", config.chart && "charted", tabs && "tabbed"].filter(Boolean).join(" ");
     return b2`<ha-card class=${classes} style=${this.cardStyle()}>
-            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${this.rooms(all)}
+            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${tilesScroll ? A : this.rooms(all)}
             ${tabs ? b2`<div class="tabs" role="tablist">
                           ${["list", ...extras].map(
       (key) => b2`<button
@@ -1736,6 +1739,7 @@ var PowerConsumersCard = class extends i4 {
                       </div>` : A}
             <div class="list">
                 <div class="list-body">
+                    ${tilesScroll ? this.rooms(all) : A}
                     ${tab === "list" ? this.list(inRoom, now) : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
                     ${!tabs && extras.length ? b2`<div class="extras">
                                   ${extras.map(

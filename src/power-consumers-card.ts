@@ -75,6 +75,9 @@ const MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
 /** The chart's own height before it takes any room left over. */
 const CHART_PX = 56;
 
+/** The tabs' row and the gap under it, when the extras are in tabs. Measured live: 29 px and 8. */
+const TABS_PX = 37;
+
 const px = (value: string) => parseFloat(value) || 0;
 
 /** The parts the card itself puts in its ha-card, one after another. */
@@ -153,7 +156,8 @@ export class PowerConsumersCard extends LitElement {
     }
 
     private minimumHeight(): number {
-        return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0);
+        const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
+        return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? TABS_PX : 0);
     }
 
     public connectedCallback(): void {
@@ -292,9 +296,12 @@ export class PowerConsumersCard extends LitElement {
         const tabs = config.extras_position === "tabs" && extras.length > 0;
         const tab = tabs && extras.includes(this.tab as Extra) ? (this.tab as Extra) : "list";
         const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
+        // Held, the tiles scroll with the list, as how many there are depends on the rooms and the minimum height on the
+        // configuration alone.
+        const tilesScroll = config.rooms === "tiles" && Boolean(this.heightStyle());
         const classes = [this.heightStyle() && "held", config.chart && "charted", tabs && "tabbed"].filter(Boolean).join(" ");
         return html`<ha-card class=${classes} style=${this.cardStyle()}>
-            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : nothing} ${this.rooms(all)}
+            ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : nothing} ${tilesScroll ? nothing : this.rooms(all)}
             ${
                 tabs
                     ? html`<div class="tabs" role="tablist">
@@ -314,6 +321,7 @@ export class PowerConsumersCard extends LitElement {
             }
             <div class="list">
                 <div class="list-body">
+                    ${tilesScroll ? this.rooms(all) : nothing}
                     ${tab === "list" ? this.list(inRoom, now) : html`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
                     ${
                         !tabs && extras.length
