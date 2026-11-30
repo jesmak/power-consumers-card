@@ -1546,7 +1546,7 @@ var EXTRAS = ["devices", "baseline", "share", "alerts"];
 var MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
 var CHART_PX = 56;
 var px = (value) => parseFloat(value) || 0;
-var CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list", ".rest", ".extras"].map((part) => `:scope > ${part}`).join(", ");
+var CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
 var PowerConsumersCard = class extends i4 {
   constructor() {
     super();
@@ -1592,7 +1592,7 @@ var PowerConsumersCard = class extends i4 {
     return heightCardSize(this.config ?? {}, 2 + Math.min(this.consumers.length, 8), this.minimumHeight());
   }
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
+    return { columns: 12, min_columns: 9, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
   }
   minimumHeight() {
     return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0);
@@ -1734,15 +1734,19 @@ var PowerConsumersCard = class extends i4 {
                                   </button>`
     )}
                       </div>` : A}
-            ${tab === "list" ? this.list(inRoom, now) : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
-            ${!tabs && extras.length ? b2`<div class="extras">
-                          ${extras.map(
+            <div class="list">
+                <div class="list-body">
+                    ${tab === "list" ? this.list(inRoom, now) : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
+                    ${!tabs && extras.length ? b2`<div class="extras">
+                                  ${extras.map(
       (extra) => b2`<div class="extra">
-                                      <h3>${this.text(`extras.${extra}`)}</h3>
-                                      ${this.extra(extra, all, now, house)}
-                                  </div>`
+                                              <h3>${this.text(`extras.${extra}`)}</h3>
+                                              ${this.extra(extra, all, now, house)}
+                                          </div>`
     )}
-                      </div>` : A}
+                              </div>` : A}
+                </div>
+            </div>
         </ha-card>`;
   }
   header(all, house) {
@@ -1755,7 +1759,9 @@ var PowerConsumersCard = class extends i4 {
     }
     const status = parts.join(" \xB7 ");
     return b2`${config.title !== "" ? b2`<div class="hd">
-                          <div class="hd-title">${config.title ?? this.text("common.title")}</div>
+                          <div class="hd-title" title=${config.title ?? this.text("common.title")}>
+                              ${config.title ?? this.text("common.title")}
+                          </div>
                           <div class="hd-total">${this.powerHtml(total)}</div>
                       </div>` : A}
             <div class="hd-sub" title=${status}>${status}</div>`;
@@ -1808,7 +1814,7 @@ var PowerConsumersCard = class extends i4 {
             ${groups.map((g2) => {
       const drawing = [...g2.consumers].filter((c5) => (c5.power ?? 0) >= 1).sort((a3, b3) => (b3.power ?? 0) - (a3.power ?? 0));
       return b2`<button class="tile ${this.room === g2.area ? "on" : ""}" @click=${() => pick(g2.area)}>
-                    <span class="tile-name"><span>${g2.name}</span><span>${g2.consumers.length}</span></span>
+                    <span class="tile-name"><span title=${g2.name ?? ""}>${g2.name}</span><span>${g2.consumers.length}</span></span>
                     <span class="tile-power">${this.powerHtml(totalPower(g2.consumers))}</span>
                     <span class="stack"
                         >${drawing.map((c5, i7) => b2`<i style="flex: ${c5.power}; background: var(--pc-color-${i7 % 6})"></i>`)}</span
@@ -1820,9 +1826,7 @@ var PowerConsumersCard = class extends i4 {
   list(consumers, now) {
     const config = this.config;
     if (!consumers.length) {
-      return b2`<div class="list">
-                <div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>
-            </div>`;
+      return b2`<div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>`;
     }
     const ordered = sorted(consumers, config);
     const { shown, rest } = split(ordered, config);
@@ -1849,7 +1853,7 @@ var PowerConsumersCard = class extends i4 {
                   </button>` : b2`<button class="rest" @click=${() => this.open = true}>
                       ${this.format(this.text("common.show_all"), { count: ordered.length })}
                   </button>`;
-    return b2`<div class="list"><div class="list-in">${body}</div></div>
+    return b2`<div class="list-in">${body}</div>
             ${line}`;
   }
   row(consumer, scale, now) {
@@ -2069,6 +2073,11 @@ var PowerConsumersCard = class extends i4 {
                     flex: 1 1 0;
                     min-height: 0;
                     overflow-y: auto;
+                }
+                .list-body {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
                 }
                 button {
                     font: inherit;
@@ -2322,6 +2331,10 @@ var PowerConsumersCard = class extends i4 {
                     grid-area: name;
                     font-size: 14px;
                     font-weight: 600;
+                    overflow-wrap: break-word;
+                }
+                /* Held to a height, the card keeps its texts to one line, so its height depends on its width alone. */
+                ha-card.held .name {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
@@ -2511,6 +2524,22 @@ var PowerConsumersCard = class extends i4 {
                 .device-text b {
                     font-size: 14px;
                     color: var(--primary-text-color);
+                }
+                /* A card under 280 px wide (254 of content, less its padding and border) drops the 24 hours' line and the area beside the name, for the name's room. */
+                @container (max-width: 254px) {
+                    .spark,
+                    .name small {
+                        display: none;
+                    }
+                    /* The name gets the row's width beside the icon, the watts and the energy go under it and the bar under them. */
+                    .row .main {
+                        grid-template-columns: 32px auto minmax(0, 1fr);
+                        grid-template-areas: "icon name name" "icon power energy" "graph graph graph";
+                    }
+                    .row .power,
+                    .row .energy {
+                        text-align: left;
+                    }
                 }
                 button:focus-visible {
                     outline: 2px solid var(--pc-accent);

@@ -78,9 +78,7 @@ const CHART_PX = 56;
 const px = (value: string) => parseFloat(value) || 0;
 
 /** The parts the card itself puts in its ha-card, one after another. */
-const CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list", ".rest", ".extras"]
-    .map((part) => `:scope > ${part}`)
-    .join(", ");
+const CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
 
 @customElement("power-consumers-card")
 export class PowerConsumersCard extends LitElement {
@@ -151,7 +149,7 @@ export class PowerConsumersCard extends LitElement {
     }
 
     public getGridOptions(): Record<string, unknown> {
-        return { columns: 12, min_columns: 6, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
+        return { columns: 12, min_columns: 9, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
     }
 
     private minimumHeight(): number {
@@ -314,20 +312,24 @@ export class PowerConsumersCard extends LitElement {
                       </div>`
                     : nothing
             }
-            ${tab === "list" ? this.list(inRoom, now) : html`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
-            ${
-                !tabs && extras.length
-                    ? html`<div class="extras">
-                          ${extras.map(
-                              (extra) =>
-                                  html`<div class="extra">
-                                      <h3>${this.text(`extras.${extra}`)}</h3>
-                                      ${this.extra(extra, all, now, house)}
-                                  </div>`,
-                          )}
-                      </div>`
-                    : nothing
-            }
+            <div class="list">
+                <div class="list-body">
+                    ${tab === "list" ? this.list(inRoom, now) : html`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
+                    ${
+                        !tabs && extras.length
+                            ? html`<div class="extras">
+                                  ${extras.map(
+                                      (extra) =>
+                                          html`<div class="extra">
+                                              <h3>${this.text(`extras.${extra}`)}</h3>
+                                              ${this.extra(extra, all, now, house)}
+                                          </div>`,
+                                  )}
+                              </div>`
+                            : nothing
+                    }
+                </div>
+            </div>
         </ha-card>`;
     }
 
@@ -343,7 +345,9 @@ export class PowerConsumersCard extends LitElement {
         return html`${
                 config.title !== ""
                     ? html`<div class="hd">
-                          <div class="hd-title">${config.title ?? this.text("common.title")}</div>
+                          <div class="hd-title" title=${config.title ?? this.text("common.title")}>
+                              ${config.title ?? this.text("common.title")}
+                          </div>
                           <div class="hd-total">${this.powerHtml(total)}</div>
                       </div>`
                     : nothing
@@ -404,7 +408,7 @@ export class PowerConsumersCard extends LitElement {
             ${groups.map((g) => {
                 const drawing = [...g.consumers].filter((c) => (c.power ?? 0) >= 1).sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
                 return html`<button class="tile ${this.room === g.area ? "on" : ""}" @click=${() => pick(g.area)}>
-                    <span class="tile-name"><span>${g.name}</span><span>${g.consumers.length}</span></span>
+                    <span class="tile-name"><span title=${g.name ?? ""}>${g.name}</span><span>${g.consumers.length}</span></span>
                     <span class="tile-power">${this.powerHtml(totalPower(g.consumers))}</span>
                     <span class="stack"
                         >${drawing.map((c, i) => html`<i style="flex: ${c.power}; background: var(--pc-color-${i % 6})"></i>`)}</span
@@ -417,9 +421,7 @@ export class PowerConsumersCard extends LitElement {
     private list(consumers: Consumer[], now: number): TemplateResult {
         const config = this.config!;
         if (!consumers.length) {
-            return html`<div class="list">
-                <div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>
-            </div>`;
+            return html`<div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>`;
         }
         const ordered = sorted(consumers, config);
         const { shown, rest } = split(ordered, config);
@@ -456,7 +458,7 @@ export class PowerConsumersCard extends LitElement {
                 : html`<button class="rest" @click=${() => (this.open = true)}>
                       ${this.format(this.text("common.show_all"), { count: ordered.length })}
                   </button>`;
-        return html`<div class="list"><div class="list-in">${body}</div></div>
+        return html`<div class="list-in">${body}</div>
             ${line}`;
     }
 
@@ -720,6 +722,11 @@ export class PowerConsumersCard extends LitElement {
                     min-height: 0;
                     overflow-y: auto;
                 }
+                .list-body {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
                 button {
                     font: inherit;
                     color: inherit;
@@ -972,6 +979,10 @@ export class PowerConsumersCard extends LitElement {
                     grid-area: name;
                     font-size: 14px;
                     font-weight: 600;
+                    overflow-wrap: break-word;
+                }
+                /* Held to a height, the card keeps its texts to one line, so its height depends on its width alone. */
+                ha-card.held .name {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
@@ -1161,6 +1172,22 @@ export class PowerConsumersCard extends LitElement {
                 .device-text b {
                     font-size: 14px;
                     color: var(--primary-text-color);
+                }
+                /* A card under 280 px wide (254 of content, less its padding and border) drops the 24 hours' line and the area beside the name, for the name's room. */
+                @container (max-width: 254px) {
+                    .spark,
+                    .name small {
+                        display: none;
+                    }
+                    /* The name gets the row's width beside the icon, the watts and the energy go under it and the bar under them. */
+                    .row .main {
+                        grid-template-columns: 32px auto minmax(0, 1fr);
+                        grid-template-areas: "icon name name" "icon power energy" "graph graph graph";
+                    }
+                    .row .power,
+                    .row .energy {
+                        text-align: left;
+                    }
                 }
                 button:focus-visible {
                     outline: 2px solid var(--pc-accent);
