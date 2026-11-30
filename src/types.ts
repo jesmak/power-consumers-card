@@ -20,9 +20,11 @@ export interface ItemConfig {
     washdata?: string;
     /** Watts the line of the last 24 hours reaches its top at, unless more was drawn, so a standby's few watts stay flat. */
     chart_max?: number;
+    /** The power sensor of the consumer it is measured inside, such as the wall socket a plug sits in, to nest it under that. */
+    inside?: string;
 }
 
-export type ShowMode = "all" | "top" | "fold";
+export type ShowMode = "all" | "top" | "fold" | "none";
 export type SortMode = "power" | "fixed";
 export type RowStyle = "bar" | "blocks";
 export type RoomsMode = "pills" | "tiles" | "none";

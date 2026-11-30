@@ -15,12 +15,14 @@ import {
     baseline,
     byArea,
     consumersOf,
+    everyone,
     hourlyOf,
     hourStart,
     idleBelow,
     isPowerSensor,
     lastDay,
     lastDayEnergy,
+    rest,
     sorted,
     split,
     totalPower,
@@ -158,7 +160,7 @@ export class PowerConsumersCard extends LitElement {
             throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
         }
         const choices: [unknown, string[]][] = [
-            [config.show, ["all", "top", "fold"]],
+            [config.show, ["all", "top", "fold", "none"]],
             [config.sort, ["power", "fixed"]],
             [config.row_style, ["bar", "blocks"]],
             [config.rooms, ["pills", "tiles", "none"]],
@@ -217,12 +219,12 @@ export class PowerConsumersCard extends LitElement {
     protected willUpdate(): void {
         if (!this.hass || !this.config) return;
         this.consumers = consumersOf(this.hass, this.config, (state) => this.nameOf(state));
-        const extra = [
-            this.config.house_total,
-            ...this.consumers.flatMap((c) => [c.switch, c.running, ...Object.values(c.washdata ?? {})]),
-        ].filter(Boolean) as string[];
-        this.watched = [...this.consumers.map((c) => c.entity), ...extra];
-        const ids = [...this.consumers.map((c) => c.entity), this.config.house_total].filter(Boolean).join(",");
+        const each = everyone(this.consumers);
+        const extra = [this.config.house_total, ...each.flatMap((c) => [c.switch, c.running, ...Object.values(c.washdata ?? {})])].filter(
+            Boolean,
+        ) as string[];
+        this.watched = [...each.map((c) => c.entity), ...extra];
+        const ids = [...each.map((c) => c.entity), this.config.house_total].filter(Boolean).join(",");
         if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
         if (this.room && !this.consumers.some((c) => c.area === this.room)) this.room = undefined;
         this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c) => c.area)).size > 1;
@@ -340,7 +342,10 @@ export class PowerConsumersCard extends LitElement {
         const inRoom = this.room ? all.filter((c) => c.area === this.room) : all;
         const extras = (config.extras ?? []).filter((extra) => EXTRAS.includes(extra));
         const tabs = config.extras_position === "tabs" && extras.length > 0;
-        const tab = tabs && extras.includes(this.tab as Extra) ? (this.tab as Extra) : "list";
+        // With no rows shown, the consumers' tab goes and the extras are all there is.
+        const listed = config.show !== "none";
+        const keys: string[] = [...(listed ? ["list"] : []), ...(tabs ? extras : [])];
+        const tab = tabs ? (keys.includes(this.tab) ? this.tab : keys[0]!) : "list";
         const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
         const held = Boolean(this.heightStyle());
         // Held, the tiles scroll with the list, as how many rows of them there are depends on the rooms, and the minimum
@@ -352,7 +357,7 @@ export class PowerConsumersCard extends LitElement {
             ${
                 tabs
                     ? html`<div class="tabs side-scroll" role="tablist">
-                          ${["list", ...extras].map(
+                          ${keys.map(
                               (key) =>
                                   html`<button
                                       role="tab"
@@ -369,7 +374,13 @@ export class PowerConsumersCard extends LitElement {
             <div class="list">
                 <div class="list-body">
                     ${roomsScroll ? this.rooms(all) : nothing}
-                    ${tab === "list" ? this.list(inRoom, now) : html`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
+                    ${
+                        tab === "list"
+                            ? listed
+                                ? this.list(inRoom, now)
+                                : nothing
+                            : html`<div class="extras">${this.extra(tab as Extra, all, now, house)}</div>`
+                    }
                     ${
                         !tabs && extras.length
                             ? html`<div class="extras">
@@ -481,7 +492,8 @@ export class PowerConsumersCard extends LitElement {
         }
         const ordered = sorted(consumers, config);
         const { shown, rest } = split(ordered, config);
-        const scale = Math.max(100, ...ordered.map((c) => c.power ?? 0));
+        const scale = Math.max(100, ...everyone(ordered).map((c) => c.power ?? 0));
+        const withNested = (c: Consumer) => html`${this.row(c, scale, now)}${c.children?.length ? this.nested(c, scale, now) : nothing}`;
         const grouped = config.group_by_area && !this.room;
         const rows = (list: Consumer[]) =>
             grouped
@@ -490,17 +502,9 @@ export class PowerConsumersCard extends LitElement {
                           html`<div class="group">
                                   <span>${g.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g.consumers))}</span>
                               </div>
-                              ${repeat(
-                                  g.consumers,
-                                  (c) => c.entity,
-                                  (c) => this.row(c, scale, now),
-                              )}`,
+                              ${repeat(g.consumers, (c) => c.entity, withNested)}`,
                   )
-                : repeat(
-                      list,
-                      (c) => c.entity,
-                      (c) => this.row(c, scale, now),
-                  );
+                : repeat(list, (c) => c.entity, withNested);
         if (!rest.length) return html`<div class="list-in">${rows(shown)}</div>`;
         const fold = config.show === "fold";
         const label = this.open
@@ -539,11 +543,35 @@ export class PowerConsumersCard extends LitElement {
         this.sliding = false;
     };
 
-    private row(consumer: Consumer, scale: number, now: number): TemplateResult {
+    /** The consumers measured inside another, under it one row each, and a row for what it draws besides them. */
+    private nested(outer: Consumer, scale: number, now: number): TemplateResult {
+        const inner = sorted(outer.children!, this.config!);
+        const dayOf = (c: Consumer) => lastDay(this.hours.get(c.entity) ?? new Map(), now, c.power);
+        const others: Consumer = {
+            entity: outer.entity,
+            name: this.text("extras.others"),
+            icon: "mdi:dots-horizontal",
+            power: outer.power === null ? null : Math.max(0, outer.power - inner.reduce((sum, c) => sum + (c.power ?? 0), 0)),
+            alwaysOn: false,
+            alerts: false,
+            chartMax: outer.chartMax,
+            order: 0,
+        };
+        return html`<div class="nested">
+            ${repeat(
+                inner,
+                (c) => c.entity,
+                (c) => this.row(c, scale, now),
+            )}
+            ${this.row(others, scale, now, rest(dayOf(outer), inner.map(dayOf)))}
+        </div>`;
+    }
+
+    private row(consumer: Consumer, scale: number, now: number, ownDay?: number[]): TemplateResult {
         const config = this.config!;
         const power = consumer.power;
         const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
-        const day = lastDay(this.hours.get(consumer.entity) ?? new Map(), now, power);
+        const day = ownDay ?? lastDay(this.hours.get(consumer.entity) ?? new Map(), now, power);
         const energy = lastDayEnergy(day, now);
         const width = power && power > 0 ? Math.min(100, Math.max(2, (Math.log10(1 + power) / Math.log10(1 + scale)) * 100)) : 0;
         const switchState = consumer.switch ? this.hass!.states[consumer.switch] : undefined;
@@ -639,7 +667,7 @@ export class PowerConsumersCard extends LitElement {
 
     /** The consumers given a running sensor, running first, each with how long it has run or stood. */
     private devices(all: Consumer[]): TemplateResult {
-        const items = all
+        const items = everyone(all)
             .filter((c) => c.running && this.hass!.states[c.running])
             .map((c) => ({ consumer: c, state: this.hass!.states[c.running!]! }))
             .sort((a, b) => Number(b.state.state === "on") - Number(a.state.state === "on"));
@@ -714,7 +742,7 @@ export class PowerConsumersCard extends LitElement {
     private alerts(all: Consumer[], now: number): TemplateResult {
         const types = this.config!.alert_types ?? ["unavailable", "more", "less"];
         const items: TemplateResult[] = [];
-        for (const consumer of all.filter((c) => c.alerts)) {
+        for (const consumer of everyone(all).filter((c) => c.alerts)) {
             if (consumer.power === null) {
                 if (types.includes("unavailable")) {
                     items.push(
@@ -1066,6 +1094,12 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .group:first-child {
                     margin-top: 0;
+                }
+                /* The consumers measured inside another, set in under it. */
+                .nested {
+                    margin-left: 22px;
+                    padding-left: 8px;
+                    border-left: 1px solid var(--divider-color);
                 }
                 .row {
                     display: flex;

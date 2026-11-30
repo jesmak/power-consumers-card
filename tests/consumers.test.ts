@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     baseline,
     consumersOf,
+    everyone,
     hourStart,
     lastDay,
     lastDayEnergy,
+    nest,
+    rest,
     split,
     sorted,
     switchOf,
@@ -140,6 +143,64 @@ describe("consumersOf", () => {
     it("drops the switch of a consumer whose toggle is turned off", () => {
         const [kettle] = consumersOf(home(), { type: "x", entities: [{ entity: "sensor.kettle_power", toggle: false }] }, name);
         expect(kettle!.switch).toBeUndefined();
+    });
+});
+
+describe("consumers measured inside another", () => {
+    const c = (entity: string, inside?: string): Consumer => ({
+        entity,
+        name: entity,
+        power: 0,
+        alwaysOn: false,
+        alerts: true,
+        order: 0,
+        inside,
+    });
+
+    it("moves a consumer under the one it is inside, leaving the outer one where it was", () => {
+        const top = nest([c("socket"), c("lamp", "socket"), c("tv")]);
+        expect(top.map((x) => x.entity)).toEqual(["socket", "tv"]);
+        expect(top[0]!.children?.map((x) => x.entity)).toEqual(["lamp"]);
+    });
+
+    it("leaves a consumer as it is when the one it is inside isn't among them", () => {
+        expect(nest([c("lamp", "socket")]).map((x) => x.entity)).toEqual(["lamp"]);
+    });
+
+    it("puts one inside another inside a third under the outermost", () => {
+        const top = nest([c("socket"), c("strip", "socket"), c("lamp", "strip")]);
+        expect(top.map((x) => x.entity)).toEqual(["socket"]);
+        expect(top[0]!.children?.map((x) => x.entity)).toEqual(["strip", "lamp"]);
+    });
+
+    it("nests nothing of a loop", () => {
+        expect(nest([c("a", "b"), c("b", "a")]).map((x) => x.entity)).toEqual(["a", "b"]);
+    });
+
+    it("lists the nested ones with the rest", () => {
+        expect(everyone(nest([c("socket"), c("lamp", "socket")])).map((x) => x.entity)).toEqual(["socket", "lamp"]);
+    });
+
+    it("comes from the configuration's inside", () => {
+        const found = consumersOf(
+            home(),
+            { type: "x", entities: ["sensor.kettle_power", { entity: "sensor.lamp_power", inside: "sensor.kettle_power" }] },
+            name,
+        );
+        expect(found.map((x) => x.entity)).toEqual(["sensor.kettle_power"]);
+        expect(found[0]!.children?.map((x) => x.entity)).toEqual(["sensor.lamp_power"]);
+    });
+
+    it("gives what the outer one draws besides those inside it, never below nothing", () => {
+        expect(
+            rest(
+                [100, 50, 10],
+                [
+                    [30, 20, 8],
+                    [10, 40, 0],
+                ],
+            ),
+        ).toEqual([60, 0, 2]);
     });
 });
 

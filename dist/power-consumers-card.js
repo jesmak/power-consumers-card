@@ -803,10 +803,37 @@ function consumersOf(hass, config, name) {
       alerts: item.alerts !== false,
       washdata,
       chartMax: typeof item.chart_max === "number" && item.chart_max > 0 ? item.chart_max : void 0,
+      inside: item.inside,
       order: consumers.length
     });
   }
-  return consumers;
+  return nest(consumers);
+}
+function nest(consumers) {
+  const byEntity = new Map(consumers.map((c5) => [c5.entity, c5]));
+  const outermost = (consumer) => {
+    let at = consumer;
+    const seen = /* @__PURE__ */ new Set([consumer.entity]);
+    while (at.inside && byEntity.has(at.inside)) {
+      if (seen.has(at.inside)) return void 0;
+      seen.add(at.inside);
+      at = byEntity.get(at.inside);
+    }
+    return at === consumer ? void 0 : at;
+  };
+  const top = [];
+  for (const consumer of consumers) {
+    const outer = outermost(consumer);
+    if (outer) (outer.children ?? (outer.children = [])).push(consumer);
+    else top.push(consumer);
+  }
+  return top;
+}
+function everyone(consumers) {
+  return consumers.flatMap((c5) => [c5, ...c5.children ?? []]);
+}
+function rest(outer, inner) {
+  return outer.map((value, i7) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i7] ?? 0), 0)));
 }
 function hourStart(ms) {
   const date = new Date(ms);
@@ -1114,6 +1141,8 @@ var en_default = {
     item_washdata_helper: "Shows the appliance's program, time left and progress on the row while it runs. Not needed when the power sensor is WashData's own.",
     item_chart_max: "Line's top at least",
     item_chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
+    item_inside: "Measured through a socket",
+    item_inside_helper: "The power sensor of the socket whose reading already holds this one's draw. The consumer shows under it, and its draw isn't counted twice.",
     exclude: "Leave out",
     exclude_helper: "Power sensors from the areas that aren't shown",
     rows_section: "Rows",
@@ -1121,6 +1150,7 @@ var en_default = {
     show_all: "All",
     show_top: "The largest",
     show_fold: "Idle consumers folded",
+    show_none: "No rows, only the extras",
     count: "How many",
     idle_below: "A consumer is idle below",
     sort: "Order",
@@ -1236,6 +1266,8 @@ var fi_default = {
     item_washdata_helper: "N\xE4ytt\xE4\xE4 laitteen k\xE4ydess\xE4 sen ohjelman, j\xE4ljell\xE4 olevan ajan ja edistymisen rivill\xE4. Ei tarvita, kun tehoanturi on WashDatan oma.",
     item_chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
     item_chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
+    item_inside: "Mitattu pistorasian kautta",
+    item_inside_helper: "Pistorasian tehoanturi, jonka mittaukseen t\xE4m\xE4n kulutus jo sis\xE4ltyy. Kuluttaja n\xE4kyy sen alla, eik\xE4 sen kulutusta lasketa kahteen kertaan.",
     exclude: "J\xE4t\xE4 pois",
     exclude_helper: "Alueiden tehoanturit, joita ei n\xE4ytet\xE4",
     rows_section: "Rivit",
@@ -1243,6 +1275,7 @@ var fi_default = {
     show_all: "Kaikki",
     show_top: "Suurimmat",
     show_fold: "Lep\xE4\xE4v\xE4t kohteet taitettuina",
+    show_none: "Ei rivej\xE4, vain lis\xE4tiedot",
     count: "Montako",
     idle_below: "Kohde lep\xE4\xE4, kun teho alle",
     sort: "J\xE4rjestys",
@@ -1456,7 +1489,8 @@ function schema(config, text) {
             running: field("item_running", { entity: { filter: { domain: "binary_sensor" } } }),
             alerts: field("item_alerts", { boolean: {} }),
             washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
-            chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } })
+            chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } }),
+            inside: field("item_inside", { entity: { filter: POWER } })
           }
         }
       }
@@ -1467,7 +1501,7 @@ function schema(config, text) {
       name: "rows_section",
       flatten: true,
       schema: [
-        choice("show", ["all", "top", "fold"]),
+        choice("show", ["all", "top", "fold", "none"]),
         ...config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : [],
         ...config.show === "fold" ? [{ name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } }] : [],
         choice("sort", ["power", "fixed"]),
@@ -1805,7 +1839,7 @@ var PowerConsumersCard = class extends i4 {
       throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
     }
     const choices = [
-      [config.show, ["all", "top", "fold"]],
+      [config.show, ["all", "top", "fold", "none"]],
       [config.sort, ["power", "fixed"]],
       [config.row_style, ["bar", "blocks"]],
       [config.rooms, ["pills", "tiles", "none"]],
@@ -1855,12 +1889,12 @@ var PowerConsumersCard = class extends i4 {
   willUpdate() {
     if (!this.hass || !this.config) return;
     this.consumers = consumersOf(this.hass, this.config, (state) => this.nameOf(state));
-    const extra = [
-      this.config.house_total,
-      ...this.consumers.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])
-    ].filter(Boolean);
-    this.watched = [...this.consumers.map((c5) => c5.entity), ...extra];
-    const ids = [...this.consumers.map((c5) => c5.entity), this.config.house_total].filter(Boolean).join(",");
+    const each = everyone(this.consumers);
+    const extra = [this.config.house_total, ...each.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])].filter(
+      Boolean
+    );
+    this.watched = [...each.map((c5) => c5.entity), ...extra];
+    const ids = [...each.map((c5) => c5.entity), this.config.house_total].filter(Boolean).join(",");
     if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
     if (this.room && !this.consumers.some((c5) => c5.area === this.room)) this.room = void 0;
     this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
@@ -1967,7 +2001,9 @@ var PowerConsumersCard = class extends i4 {
     const inRoom = this.room ? all.filter((c5) => c5.area === this.room) : all;
     const extras = (config.extras ?? []).filter((extra) => EXTRAS.includes(extra));
     const tabs = config.extras_position === "tabs" && extras.length > 0;
-    const tab = tabs && extras.includes(this.tab) ? this.tab : "list";
+    const listed = config.show !== "none";
+    const keys = [...listed ? ["list"] : [], ...tabs ? extras : []];
+    const tab = tabs ? keys.includes(this.tab) ? this.tab : keys[0] : "list";
     const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
     const held = Boolean(this.heightStyle());
     const roomsScroll = held && config.rooms === "tiles";
@@ -1975,7 +2011,7 @@ var PowerConsumersCard = class extends i4 {
     return b2`<ha-card class=${classes} style=${this.cardStyle()} @transitionend=${this.slid}>
             ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${roomsScroll ? A : this.rooms(all)}
             ${tabs ? b2`<div class="tabs side-scroll" role="tablist">
-                          ${["list", ...extras].map(
+                          ${keys.map(
       (key) => b2`<button
                                       role="tab"
                                       aria-selected=${tab === key}
@@ -1989,7 +2025,7 @@ var PowerConsumersCard = class extends i4 {
             <div class="list">
                 <div class="list-body">
                     ${roomsScroll ? this.rooms(all) : A}
-                    ${tab === "list" ? this.list(inRoom, now) : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
+                    ${tab === "list" ? listed ? this.list(inRoom, now) : A : b2`<div class="extras">${this.extra(tab, all, now, house)}</div>`}
                     ${!tabs && extras.length ? b2`<div class="extras">
                                   ${extras.map(
       (extra) => b2`<div class="extra">
@@ -2083,42 +2119,58 @@ var PowerConsumersCard = class extends i4 {
       return b2`<div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>`;
     }
     const ordered = sorted(consumers, config);
-    const { shown, rest } = split(ordered, config);
-    const scale = Math.max(100, ...ordered.map((c5) => c5.power ?? 0));
+    const { shown, rest: rest2 } = split(ordered, config);
+    const scale = Math.max(100, ...everyone(ordered).map((c5) => c5.power ?? 0));
+    const withNested = (c5) => b2`${this.row(c5, scale, now)}${c5.children?.length ? this.nested(c5, scale, now) : A}`;
     const grouped = config.group_by_area && !this.room;
     const rows = (list) => grouped ? byArea(list).map(
       (g2) => b2`<div class="group">
                                   <span>${g2.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g2.consumers))}</span>
                               </div>
-                              ${c4(
-        g2.consumers,
-        (c5) => c5.entity,
-        (c5) => this.row(c5, scale, now)
-      )}`
-    ) : c4(
-      list,
-      (c5) => c5.entity,
-      (c5) => this.row(c5, scale, now)
-    );
-    if (!rest.length) return b2`<div class="list-in">${rows(shown)}</div>`;
+                              ${c4(g2.consumers, (c5) => c5.entity, withNested)}`
+    ) : c4(list, (c5) => c5.entity, withNested);
+    if (!rest2.length) return b2`<div class="list-in">${rows(shown)}</div>`;
     const fold = config.show === "fold";
-    const label = this.open ? this.text("common.show_less") : fold ? this.format(this.text("common.idle_count"), { count: rest.length }) : this.format(this.text("common.show_all"), { count: ordered.length });
+    const label = this.open ? this.text("common.show_less") : fold ? this.format(this.text("common.idle_count"), { count: rest2.length }) : this.format(this.text("common.show_all"), { count: ordered.length });
     return b2`<div class="list-in">
                 ${rows(shown)}
                 <div class="fold ${this.open ? "open" : ""}" ?inert=${!this.open}>
-                    <div class="fold-in">${rows(rest)}</div>
+                    <div class="fold-in">${rows(rest2)}</div>
                 </div>
             </div>
             <button class="rest ${fold ? "idle-line" : ""}" aria-expanded=${this.open} @click=${this.toggleRest}>
                 <span class="rest-label"><ha-icon class="chev ${this.open ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>${label}</span>
-                ${fold && !this.open ? b2`<span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest)) })}</span>` : A}
+                ${fold && !this.open ? b2`<span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest2)) })}</span>` : A}
             </button>`;
   }
-  row(consumer, scale, now) {
+  /** The consumers measured inside another, under it one row each, and a row for what it draws besides them. */
+  nested(outer, scale, now) {
+    const inner = sorted(outer.children, this.config);
+    const dayOf = (c5) => lastDay(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now, c5.power);
+    const others = {
+      entity: outer.entity,
+      name: this.text("extras.others"),
+      icon: "mdi:dots-horizontal",
+      power: outer.power === null ? null : Math.max(0, outer.power - inner.reduce((sum, c5) => sum + (c5.power ?? 0), 0)),
+      alwaysOn: false,
+      alerts: false,
+      chartMax: outer.chartMax,
+      order: 0
+    };
+    return b2`<div class="nested">
+            ${c4(
+      inner,
+      (c5) => c5.entity,
+      (c5) => this.row(c5, scale, now)
+    )}
+            ${this.row(others, scale, now, rest(dayOf(outer), inner.map(dayOf)))}
+        </div>`;
+  }
+  row(consumer, scale, now, ownDay) {
     const config = this.config;
     const power = consumer.power;
     const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
-    const day = lastDay(this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map(), now, power);
+    const day = ownDay ?? lastDay(this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map(), now, power);
     const energy = lastDayEnergy(day, now);
     const width = power && power > 0 ? Math.min(100, Math.max(2, Math.log10(1 + power) / Math.log10(1 + scale) * 100)) : 0;
     const switchState = consumer.switch ? this.hass.states[consumer.switch] : void 0;
@@ -2192,7 +2244,7 @@ var PowerConsumersCard = class extends i4 {
   }
   /** The consumers given a running sensor, running first, each with how long it has run or stood. */
   devices(all) {
-    const items = all.filter((c5) => c5.running && this.hass.states[c5.running]).map((c5) => ({ consumer: c5, state: this.hass.states[c5.running] })).sort((a3, b3) => Number(b3.state.state === "on") - Number(a3.state.state === "on"));
+    const items = everyone(all).filter((c5) => c5.running && this.hass.states[c5.running]).map((c5) => ({ consumer: c5, state: this.hass.states[c5.running] })).sort((a3, b3) => Number(b3.state.state === "on") - Number(a3.state.state === "on"));
     if (!items.length) return b2`<div class="note">${this.text("extras.devices_none")}</div>`;
     return b2`${items.map(({ consumer, state }) => {
       const running = state.state === "on";
@@ -2255,7 +2307,7 @@ var PowerConsumersCard = class extends i4 {
   alerts(all, now) {
     const types = this.config.alert_types ?? ["unavailable", "more", "less"];
     const items = [];
-    for (const consumer of all.filter((c5) => c5.alerts)) {
+    for (const consumer of everyone(all).filter((c5) => c5.alerts)) {
       if (consumer.power === null) {
         if (types.includes("unavailable")) {
           items.push(
@@ -2588,6 +2640,12 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .group:first-child {
                     margin-top: 0;
+                }
+                /* The consumers measured inside another, set in under it. */
+                .nested {
+                    margin-left: 22px;
+                    padding-left: 8px;
+                    border-left: 1px solid var(--divider-color);
                 }
                 .row {
                     display: flex;

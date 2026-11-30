@@ -28,6 +28,10 @@ export interface Consumer {
     washdata?: WashData;
     /** The watts the line of the last 24 hours reaches its top at at the least. */
     chartMax?: number;
+    /** The power sensor of the consumer it is measured inside, such as the wall socket a plug sits in. */
+    inside?: string;
+    /** The consumers measured inside it, whose draw its own reading already holds. */
+    children?: Consumer[];
     /** Its place in the configuration, for the fixed order. */
     order: number;
 }
@@ -157,10 +161,47 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
             alerts: item.alerts !== false,
             washdata,
             chartMax: typeof item.chart_max === "number" && item.chart_max > 0 ? item.chart_max : undefined,
+            inside: item.inside,
             order: consumers.length,
         });
     }
-    return consumers;
+    return nest(consumers);
+}
+
+/**
+ * The consumers with those measured inside another, such as a plug in a measured wall socket, moved under it as its children,
+ * as its reading already holds theirs. A consumer is nested only when the one it is inside is among them, and always under
+ * the outermost. Consumers inside each other in a loop stay as they are.
+ */
+export function nest(consumers: Consumer[]): Consumer[] {
+    const byEntity = new Map(consumers.map((c) => [c.entity, c]));
+    const outermost = (consumer: Consumer): Consumer | undefined => {
+        let at = consumer;
+        const seen = new Set([consumer.entity]);
+        while (at.inside && byEntity.has(at.inside)) {
+            if (seen.has(at.inside)) return undefined;
+            seen.add(at.inside);
+            at = byEntity.get(at.inside)!;
+        }
+        return at === consumer ? undefined : at;
+    };
+    const top: Consumer[] = [];
+    for (const consumer of consumers) {
+        const outer = outermost(consumer);
+        if (outer) (outer.children ??= []).push(consumer);
+        else top.push(consumer);
+    }
+    return top;
+}
+
+/** Every consumer, those nested under another included. */
+export function everyone(consumers: Consumer[]): Consumer[] {
+    return consumers.flatMap((c) => [c, ...(c.children ?? [])]);
+}
+
+/** What the outer one draws besides those inside it, hour by hour, never below nothing as two meters seldom agree. */
+export function rest(outer: number[], inner: number[][]): number[] {
+    return outer.map((value, i) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i] ?? 0), 0)));
 }
 
 /** The start of the hour a moment is in, in milliseconds. */

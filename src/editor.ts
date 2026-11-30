@@ -50,6 +50,7 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
                         alerts: field("item_alerts", { boolean: {} }),
                         washdata: field("item_washdata", { device: { filter: { integration: "ha_washdata" } } }),
                         chart_max: field("item_chart_max", { number: { min: 1, mode: "box", unit_of_measurement: "W" } }),
+                        inside: field("item_inside", { entity: { filter: POWER } }),
                     },
                 },
             },
@@ -60,7 +61,7 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
             name: "rows_section",
             flatten: true,
             schema: [
-                choice("show", ["all", "top", "fold"]),
+                choice("show", ["all", "top", "fold", "none"]),
                 ...(config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : []),
                 ...(config.show === "fold"
                     ? [{ name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } }]
