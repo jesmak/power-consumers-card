@@ -105,7 +105,7 @@ The header has the title, the consumers' draw added up and a status line with ho
 
 A row is a consumer, with its icon, its name, its area when the card shows more than one, its draw now and its energy
 over the last 24 hours. With `row_style: bar`, a bar shows the draw now on a logarithmic scale, so a 5 W router stays
-visible beside an 800 W dryer, warm from 300 W up, and a line shows the last 24 hours. With `blocks`, each of the 24
+visible beside an 800 W dryer, warm from 300 W up, under a line of the last 24 hours. With `blocks`, each of the 24
 hours is a block, faint for nothing drawn, in the theme's accent for small draws and warm for large ones. Tapping a row
 opens the power sensor's details. A consumer without a reading says so and is never folded away. The idle consumers, or
 those past `count`, slide open under the list from the line that names them.

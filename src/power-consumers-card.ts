@@ -78,8 +78,12 @@ const EXTRAS: Extra[] = ["devices", "baseline", "share", "alerts"];
 /** WashData's program states that name no program (its sensor.py, 0.6.2). */
 const NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
 
-/** A held card's header, status line, one row, the line under the list and its padding and border. Measured live. */
-const MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
+/**
+ * A held card's header, status line, the line under the list and its padding and border, without its one row. Measured
+ * live, as is a row: 52 px with its blocks, 63 with its line over its bar.
+ */
+const MINIMUM_PX = 44 + 19 + 40 + 26;
+const ROW_PX = { bar: 63, blocks: 52 };
 
 /** The chart's own height before it takes any room left over. */
 const CHART_PX = 56;
@@ -88,6 +92,15 @@ const CHART_PX = 56;
 const TABS_PX = 37;
 
 const px = (value: string) => parseFloat(value) || 0;
+
+/**
+ * A chart's faint grid, behind its lines: across it at the shares of its height given, and down it at its quarters, where
+ * the 24 hours' axis has its labels.
+ */
+const chartGrid = (width: number, height: number, across: number[]) =>
+    svg`${across.map((share) => svg`<line class="grid" x1="0" x2=${width} y1=${share * height} y2=${share * height} />`)}${[
+        0.25, 0.5, 0.75,
+    ].map((share) => svg`<line class="grid" x1=${share * width} x2=${share * width} y1="0" y2=${height} />`)}`;
 
 /** The parts the card itself puts in its ha-card, one after another. */
 const CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
@@ -188,7 +201,7 @@ export class PowerConsumersCard extends LitElement {
 
     private minimumHeight(): number {
         const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
-        return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
+        return MINIMUM_PX + ROW_PX[this.config?.row_style ?? "bar"] + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
     }
 
     public connectedCallback(): void {
@@ -513,6 +526,7 @@ export class PowerConsumersCard extends LitElement {
                     )}
                 @pointerleave=${this.hideTip}
             >
+                ${chartGrid(100, 40, [0.25, 0.5, 0.75])}
                 ${house ? svg`<polyline class="home" points="0,40 ${points(house)} 100,40" />` : nothing}
                 <polyline class="mine" points="0,40 ${points(sums)} 100,40" />
             </svg>
@@ -660,8 +674,9 @@ export class PowerConsumersCard extends LitElement {
                       @pointerleave=${this.hideTip}
                       >${day.map((v) => html`<i style="background: ${this.heat(v)}"></i>`)}</span
                   >`
-                : html`<span class="bar"><i style="width: ${width}%"></i></span
-                      >${this.spark(day, now, consumer.chartMax ?? config.chart_max)}`;
+                : html`${this.spark(day, now, consumer.chartMax ?? config.chart_max)}<span class="bar"
+                          ><i style="width: ${width}%"></i
+                      ></span>`;
         const icon = html`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
         // With toggles, the round icon is the consumer's power button, coloured by whether it is on, and faded where it
         // can't be turned.
@@ -686,7 +701,7 @@ export class PowerConsumersCard extends LitElement {
                     }${power === null ? html`<span class="badge err">${this.text("common.unavailable")}</span>` : nothing}
                 </span>
                 <span class="power">${power === null ? "–" : this.powerHtml(power)}</span>
-                <span class="graph">${graph}</span>
+                <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
                 <span class="energy">${this.energy(energy)}</span>
             </button>
             ${this.cycle(consumer)}
@@ -859,6 +874,7 @@ export class PowerConsumersCard extends LitElement {
             @pointermove=${(event: PointerEvent) => this.dayTip(event, values, now, max)}
             @pointerleave=${this.hideTip}
         >
+            ${chartGrid(60, 18, [0.5])}
             ${svg`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}
         </svg>`;
     }
@@ -1076,8 +1092,15 @@ export class PowerConsumersCard extends LitElement {
                     box-sizing: border-box;
                     background: var(--pc-chart-bg);
                     border: var(--pc-chart-border);
+                    border-radius: 6px;
                     width: 100%;
                     height: calc(${CHART_PX - 28}px + var(--pc-spare, 0px));
+                }
+                /* A faint grid behind the lines, in the 24 hours' chart and each row's. */
+                svg .grid {
+                    stroke: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    stroke-width: 1;
+                    vector-effect: non-scaling-stroke;
                 }
                 .chart polyline.mine {
                     fill: color-mix(in srgb, var(--pc-accent) 25%, transparent);
@@ -1413,14 +1436,23 @@ export class PowerConsumersCard extends LitElement {
                 .row.hot .bar i {
                     background: var(--pc-warm);
                 }
+                /* With a bar, the 24 hours' line takes the graph's whole width and the bar goes under it. */
+                .graph.stacked {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 3px;
+                }
+                .graph.stacked .bar {
+                    flex: none;
+                }
                 .spark {
-                    flex: 0 0 40%;
+                    display: block;
                     box-sizing: border-box;
-                    min-width: 60px;
-                    max-width: 160px;
+                    width: 100%;
                     height: 18px;
                     background: var(--pc-chart-bg);
                     border: var(--pc-chart-border);
+                    border-radius: 4px;
                 }
                 .spark .fill {
                     fill: color-mix(in srgb, var(--pc-accent) 12%, transparent);

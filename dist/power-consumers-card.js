@@ -2071,10 +2071,16 @@ var REFETCH_MS = 15 * 6e4;
 var FETCH_DAYS = 8;
 var EXTRAS = ["devices", "baseline", "share", "alerts"];
 var NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
-var MINIMUM_PX = 44 + 19 + 52 + 40 + 26;
+var MINIMUM_PX = 44 + 19 + 40 + 26;
+var ROW_PX2 = { bar: 63, blocks: 52 };
 var CHART_PX = 56;
 var TABS_PX = 37;
 var px = (value) => parseFloat(value) || 0;
+var chartGrid = (width, height, across) => w`${across.map((share) => w`<line class="grid" x1="0" x2=${width} y1=${share * height} y2=${share * height} />`)}${[
+  0.25,
+  0.5,
+  0.75
+].map((share) => w`<line class="grid" x1=${share * width} x2=${share * width} y1="0" y2=${height} />`)}`;
 var CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
 var PowerConsumersCard = class extends i4 {
   constructor() {
@@ -2158,7 +2164,7 @@ var PowerConsumersCard = class extends i4 {
   }
   minimumHeight() {
     const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
-    return MINIMUM_PX + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
+    return MINIMUM_PX + ROW_PX2[this.config?.row_style ?? "bar"] + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
   }
   connectedCallback() {
     super.connectedCallback();
@@ -2425,6 +2431,7 @@ var PowerConsumersCard = class extends i4 {
     )}
                 @pointerleave=${this.hideTip}
             >
+                ${chartGrid(100, 40, [0.25, 0.5, 0.75])}
                 ${house ? w`<polyline class="home" points="0,40 ${points(house)} 100,40" />` : A}
                 <polyline class="mine" points="0,40 ${points(sums)} 100,40" />
             </svg>
@@ -2536,8 +2543,9 @@ var PowerConsumersCard = class extends i4 {
                       @pointermove=${(event) => this.dayTip(event, day, now, 0, true)}
                       @pointerleave=${this.hideTip}
                       >${day.map((v3) => b2`<i style="background: ${this.heat(v3)}"></i>`)}</span
-                  >` : b2`<span class="bar"><i style="width: ${width}%"></i></span
-                      >${this.spark(day, now, consumer.chartMax ?? config.chart_max)}`;
+                  >` : b2`${this.spark(day, now, consumer.chartMax ?? config.chart_max)}<span class="bar"
+                          ><i style="width: ${width}%"></i
+                      ></span>`;
     const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
     const button = config.toggles ? b2`<button
                   class="icon power-button ${on ? "on" : "off"} ${toggleable ? "" : "fixed"}"
@@ -2556,7 +2564,7 @@ var PowerConsumersCard = class extends i4 {
                     ${consumer.name}${consumer.areaName && this.showAreas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
                 </span>
                 <span class="power">${power === null ? "\u2013" : this.powerHtml(power)}</span>
-                <span class="graph">${graph}</span>
+                <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
                 <span class="energy">${this.energy(energy)}</span>
             </button>
             ${this.cycle(consumer)}
@@ -2702,6 +2710,7 @@ var PowerConsumersCard = class extends i4 {
             @pointermove=${(event) => this.dayTip(event, values, now, max)}
             @pointerleave=${this.hideTip}
         >
+            ${chartGrid(60, 18, [0.5])}
             ${w`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}
         </svg>`;
   }
@@ -2902,8 +2911,15 @@ var PowerConsumersCard = class extends i4 {
                     box-sizing: border-box;
                     background: var(--pc-chart-bg);
                     border: var(--pc-chart-border);
+                    border-radius: 6px;
                     width: 100%;
                     height: calc(${CHART_PX - 28}px + var(--pc-spare, 0px));
+                }
+                /* A faint grid behind the lines, in the 24 hours' chart and each row's. */
+                svg .grid {
+                    stroke: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    stroke-width: 1;
+                    vector-effect: non-scaling-stroke;
                 }
                 .chart polyline.mine {
                     fill: color-mix(in srgb, var(--pc-accent) 25%, transparent);
@@ -3239,14 +3255,23 @@ var PowerConsumersCard = class extends i4 {
                 .row.hot .bar i {
                     background: var(--pc-warm);
                 }
+                /* With a bar, the 24 hours' line takes the graph's whole width and the bar goes under it. */
+                .graph.stacked {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 3px;
+                }
+                .graph.stacked .bar {
+                    flex: none;
+                }
                 .spark {
-                    flex: 0 0 40%;
+                    display: block;
                     box-sizing: border-box;
-                    min-width: 60px;
-                    max-width: 160px;
+                    width: 100%;
                     height: 18px;
                     background: var(--pc-chart-bg);
                     border: var(--pc-chart-border);
+                    border-radius: 4px;
                 }
                 .spark .fill {
                     fill: color-mix(in srgb, var(--pc-accent) 12%, transparent);
