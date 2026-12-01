@@ -1514,7 +1514,7 @@ function schema(config, text) {
       schema: [
         choice("show", ["all", "top", "fold", "none"]),
         ...config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : [],
-        ...config.show === "fold" ? [{ name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } }] : [],
+        { name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
         choice("sort", ["power", "fixed"]),
         choice("row_style", ["bar", "blocks"]),
         { name: "group_by_area", selector: { boolean: {} } },
@@ -1750,7 +1750,7 @@ var PowerConsumersCardEditor = class extends i4 {
       if (config[key] === value2) delete config[key];
     }
     if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
-    if (config.show !== "fold" || config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
+    if (config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
     if (config.alert_types?.length === 3) delete config.alert_types;
     if (config.extras_position !== "tabs") delete config.default_tab;
     for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) {

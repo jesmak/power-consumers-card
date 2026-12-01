@@ -56,9 +56,7 @@ function schema(config: PowerConsumersCardConfig, text: (key: string) => string)
             schema: [
                 choice("show", ["all", "top", "fold", "none"]),
                 ...(config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : []),
-                ...(config.show === "fold"
-                    ? [{ name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } }]
-                    : []),
+                { name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
                 choice("sort", ["power", "fixed"]),
                 choice("row_style", ["bar", "blocks"]),
                 { name: "group_by_area", selector: { boolean: {} } },
@@ -337,7 +335,7 @@ export class PowerConsumersCardEditor extends LitElement {
             if (config[key as keyof PowerConsumersCardConfig] === value) delete config[key as keyof PowerConsumersCardConfig];
         }
         if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
-        if (config.show !== "fold" || config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
+        if (config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
         // All three kinds are the default, so a full list is left out.
         if (config.alert_types?.length === 3) delete config.alert_types;
         if (config.extras_position !== "tabs") delete config.default_tab;
