@@ -1510,12 +1510,7 @@ export class PowerConsumersCard extends LitElement {
                     margin-block: var(--pc-track-start, 0px) var(--pc-track-end, 0px);
                 }
                 /* A line's lit area and its focus ring reach 6 px past its text, so the list reaches as far into the card's
-                   padding, its content where it was. With 12 px of padding it keeps those 6 px before its bar too, where the
-                   look's scroller keeps 4. */
-                ha-card.narrow > .list {
-                    margin-inline-end: calc(-6px - var(--look-bar, 0px));
-                    padding-inline-end: 6px;
-                }
+                   padding, its content where it was. */
                 .list {
                     min-height: 0;
                     margin-top: var(--pc-lead, 0px);

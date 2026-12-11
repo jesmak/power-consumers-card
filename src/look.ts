@@ -74,9 +74,11 @@ export const lookHeader = /* @__PURE__ */ (() => css`
 `)();
 
 /**
- * A part that scrolls, `look-scroll`. The scrollbar's room is always kept, in the card's side padding with the 4 px bar
- * in its middle, so the content is as wide scrolling as not. The padding is `--look-pad`, 16 px unless the card sets
- * another, and `--look-bar` is what the bar takes, which `markBar` measures.
+ * A part that scrolls, `look-scroll`. The scrollbar's room is always kept, in the card's side padding, so the content is
+ * as wide scrolling as not. The bar is in the padding's middle, but keeps at least 6 px from the content, as a row's lit
+ * area reaches 4 px past its text and its focus ring 2 px more. In a 12 px padding the bar is so 2 px off its middle.
+ * The padding is `--look-pad`, 16 px unless the card sets another, and `--look-bar` is what the bar takes, which
+ * `markBar` measures.
  *
  * Chrome ignores a hand-styled bar once scrollbar-width or scrollbar-color is set, and Home Assistant sets the colour on
  * the page, which is inherited. So the colour is reset here, and both are left to the browsers that have nothing else.
@@ -86,8 +88,9 @@ export const lookScroll = /* @__PURE__ */ (() => css`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
-        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(6px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
     }
 
     .look-scroll::-webkit-scrollbar {

@@ -2230,8 +2230,9 @@ var lookScroll = /* @__PURE__ */ (() => i`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
-        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(6px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
     }
 
     .look-scroll::-webkit-scrollbar {
@@ -3830,12 +3831,7 @@ var PowerConsumersCard = class extends i4 {
                     margin-block: var(--pc-track-start, 0px) var(--pc-track-end, 0px);
                 }
                 /* A line's lit area and its focus ring reach 6 px past its text, so the list reaches as far into the card's
-                   padding, its content where it was. With 12 px of padding it keeps those 6 px before its bar too, where the
-                   look's scroller keeps 4. */
-                ha-card.narrow > .list {
-                    margin-inline-end: calc(-6px - var(--look-bar, 0px));
-                    padding-inline-end: 6px;
-                }
+                   padding, its content where it was. */
                 .list {
                     min-height: 0;
                     margin-top: var(--pc-lead, 0px);
