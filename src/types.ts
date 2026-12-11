@@ -1,5 +1,5 @@
-import type { ScrollIndicatorConfig } from "./fade";
-import type { RowStepConfig } from "./rows";
+import type { ActionConfig } from "./hass";
+import type { SizeConfig } from "./list-size";
 
 /** One consumer named in the configuration, by its power sensor, with what the card can't work out by itself. */
 export interface ItemConfig {
@@ -24,17 +24,32 @@ export interface ItemConfig {
     inside?: string;
 }
 
-export type ShowMode = "all" | "top" | "fold" | "none";
-export type SortMode = "power" | "fixed";
-export type RowStyle = "bar" | "blocks";
-export type RoomsMode = "pills" | "tiles" | "none";
+type ShowMode = "all" | "top" | "fold" | "none";
+type SortMode = "power" | "fixed";
+type RowStyle = "bar" | "blocks";
+type RoomsMode = "pills" | "tiles" | "none";
 export type Extra = "devices" | "baseline" | "share" | "alerts";
-export type ExtrasPosition = "below" | "tabs";
-export type AlertType = "unavailable" | "more" | "less";
 
-export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicatorConfig {
+/** The extras in the order the card shows them, below the list or as tabs, whatever order the configuration names them in. */
+export const EXTRAS: Extra[] = ["share", "baseline", "alerts", "devices"];
+type ExtrasPosition = "below" | "tabs";
+type AlertType = "unavailable" | "more" | "less";
+type Layout = "full" | "line";
+
+/** What a tap, a hold and a double tap on a consumer's row do, with the consumer's power sensor as the entity. */
+export interface ActionsConfig {
+    tap_action?: ActionConfig;
+    hold_action?: ActionConfig;
+    double_tap_action?: ActionConfig;
+}
+
+export interface PowerConsumersCardConfig extends SizeConfig, ActionsConfig {
     type: string;
+    /** `line` is one row of a sections view: the draw now, the title and the last 24 hours. */
+    layout?: Layout;
     title?: string;
+    /** An icon before the title, and on the line's disc. */
+    icon?: string;
     /** Every power sensor in these areas, its own or its device's, so new devices come along by themselves. */
     areas?: string[];
     /** Power sensors added one by one, or with settings of their own. */
@@ -49,6 +64,8 @@ export interface PowerConsumersCardConfig extends RowStepConfig, ScrollIndicator
     toggles?: boolean;
     rooms?: RoomsMode;
     chart?: boolean;
+    /** The chart's height in a sections view's rows, its hours under it included. */
+    chart_rows?: number;
     /** The whole home's power, such as a meter reader's, which the chart and the header compare the consumers with. */
     house_total?: string;
     extras?: Extra[];

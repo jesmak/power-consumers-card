@@ -46,37 +46,45 @@ integration is needed beyond whatever measures the power.
 
 ## Options
 
-Every option can be set in the card's visual editor, except `height_mode`, `height` and `max_height`, which are set in
-YAML. In a sections view the layout tab sets the card's height. They are for where there is no layout tab, such as a
-masonry view or a stack.
+Every option can be set in the card's visual editor, except `rows` and `height`, which are set in YAML. The eye beside a
+consumer from an area sets `exclude`.
 
-| Name                 | Type    | Description                                                                                                                                                                                                                                                                                    | Default                                                                         |
-| -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `title`              | string  | The card's title. An empty title leaves the header out, and the status line stays                                                                                                                                                                                                              | Power consumers                                                                 |
-| `areas`              | list    | Area ids. Every power sensor in them is a consumer, by its own area or its device's, so new devices come along by themselves                                                                                                                                                                   |                                                                                 |
-| `entities`           | list    | Consumers named one by one, each a power sensor's entity id or an object with the options below. They come first, in their order, before the areas' consumers                                                                                                                                  |                                                                                 |
-| `exclude`            | list    | Power sensors from the areas that aren't shown, such as a meter's (see [Meters in an area](#meters-in-an-area))                                                                                                                                                                                |                                                                                 |
-| `show`               | string  | Which rows are shown. `all`, `top` the largest by `count`, or `fold` with the idle ones folded into one line under the list. An unavailable consumer is never idle. `none` shows no rows, only the header, the chart and the extras, and with the extras in tabs leaves out the consumers' tab | `all`                                                                           |
-| `count`              | number  | How many consumers `top` shows                                                                                                                                                                                                                                                                 | 6                                                                               |
-| `idle_below`         | number  | Below this many watts a consumer is idle, in every `show` mode. An idle consumer isn't counted as in use in the header, its row is drawn as idle, and `fold` folds it                                                                                                                          | 10                                                                              |
-| `sort`               | string  | `power` sorts by the draw now, `fixed` keeps the order of `entities` and then of `areas`                                                                                                                                                                                                       | `power`                                                                         |
-| `row_style`          | string  | A row's graph. `bar` draws a bar of the draw now and a line of the last 24 hours, `blocks` a block for each hour, coloured by what was drawn                                                                                                                                                   | `bar`                                                                           |
-| `group_by_area`      | boolean | Groups the rows by area, each group under its area's name and total                                                                                                                                                                                                                            | `false`                                                                         |
-| `toggles`            | boolean | Makes each row's round icon a power button for its switch, green while the switch is on. A row it can't turn, with no switch it knows or `toggle: false`, shows its icon on a plain circle, the icon still green while it is on, by its switch or else by drawing at least `idle_below`        | `false`                                                                         |
-| `chart_max`          | number  | The watts at which every consumer's line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line. A consumer's own `chart_max` wins                                                                                                             | The most drawn                                                                  |
-| `rooms`              | string  | The areas above the list, as `pills` or `tiles` with each one's draw. Choosing one shows only its consumers. `none` leaves them out                                                                                                                                                            | `none`                                                                          |
-| `chart`              | boolean | A chart of the consumers' draw hour by hour over the last 24 hours, with the whole home's behind it when `house_total` is set                                                                                                                                                                  | `false`                                                                         |
-| `house_total`        | string  | A power sensor for the whole home, such as an electricity meter reader's. The status line, the chart and the share extra compare the consumers with it                                                                                                                                         |                                                                                 |
-| `extras`             | list    | Any of `devices`, `baseline`, `share` and `alerts` (see [Extras](#extras))                                                                                                                                                                                                                     |                                                                                 |
-| `extras_position`    | string  | `below` puts the extras under the list, `tabs` in tabs beside it                                                                                                                                                                                                                               | `below`                                                                         |
-| `default_tab`        | string  | With the extras in tabs, the tab open at first. `consumers` or one of the extras. A tab the card doesn't show falls back to the first                                                                                                                                                          | `consumers`                                                                     |
-| `baseline_always_on` | boolean | Whether the `baseline` extra counts the consumers marked `always_on`                                                                                                                                                                                                                           | `false`                                                                         |
-| `alert_types`        | list    | What the `alerts` extra lists, any of `unavailable` (consumers without a reading), `more` and `less` (than usual)                                                                                                                                                                              | all three                                                                       |
-| `height_mode`        | string  | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. In `fixed` and `max` the list scrolls. A height in grid rows, set in the layout tab of a sections view, is used instead                                                    | `fixed` when `height` is set, `max` when only `max_height` is, otherwise `auto` |
-| `height`             | number  | The card's height in pixels, for `fixed`                                                                                                                                                                                                                                                       |                                                                                 |
-| `max_height`         | number  | The card's greatest height in pixels, for `max`                                                                                                                                                                                                                                                |                                                                                 |
-| `row_step`           | string  | How the card rounds its height on automatic rows in a sections view, with `height_mode` `auto` or `max`. `full` rounds up to whole rows and `half` to half rows, which saves space but may leave the cards under it half a row off the rows of the sections beside it                          | `full`                                                                          |
-| `scroll_indicator`   | string  | How the list shows that there is more when it scrolls in a card held to a height. `both` fades the edges where it runs on and shows a thin scrollbar, `fade` only fades the edges, `scrollbar` only shows the scrollbar                                                                        | `both`                                                                          |
+| Name                 | Type    | Description                                                                                                                                                                                                                                                                                    | Default                       |
+| -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `layout`             | string  | `full` or `line`, see [Layouts](#layouts)                                                                                                                                                                                                                                                      | `full`                        |
+| `title`              | string  | The card's title. A space hides it, and the header keeps the draw now                                                                                                                                                                                                                          | Power consumers               |
+| `icon`               | string  | An icon before the title, and the line's icon                                                                                                                                                                                                                                                  | none, in the line `mdi:flash` |
+| `areas`              | list    | Area ids. Every power sensor in them is a consumer, by its own area or its device's, so new devices come along by themselves                                                                                                                                                                   |                               |
+| `entities`           | list    | Consumers named one by one, each a power sensor's entity id or an object with the options below. They come first, in their order, before the areas' consumers                                                                                                                                  |                               |
+| `exclude`            | list    | Power sensors from the areas that aren't shown, such as a meter's (see [Meters in an area](#meters-in-an-area))                                                                                                                                                                                |                               |
+| `show`               | string  | Which rows are shown. `all`, `top` the largest by `count`, or `fold` with the idle ones folded into one line under the list. An unavailable consumer is never idle. `none` shows no rows, only the header, the chart and the extras, and with the extras in tabs leaves out the consumers' tab | `all`                         |
+| `count`              | number  | How many consumers `top` shows                                                                                                                                                                                                                                                                 | 6                             |
+| `idle_below`         | number  | Below this many watts a consumer is idle, in every `show` mode. An idle consumer isn't counted as in use in the header, its row is drawn as idle, and `fold` folds it                                                                                                                          | 10                            |
+| `sort`               | string  | `power` sorts by the draw now, `fixed` keeps the order of `entities` and then of `areas`                                                                                                                                                                                                       | `power`                       |
+| `row_style`          | string  | A row's graph. `bar` draws a bar of the draw now and a line of the last 24 hours, `blocks` a block for each hour, coloured by what was drawn                                                                                                                                                   | `bar`                         |
+| `group_by_area`      | boolean | Groups the rows by area, each group under its area's name and total                                                                                                                                                                                                                            | `false`                       |
+| `toggles`            | boolean | Makes each row's round icon a power button for its switch, green while the switch is on. A row it can't turn, with no switch it knows or `toggle: false`, shows its icon on a plain circle, the icon still green while it is on, by its switch or else by drawing at least `idle_below`        | `false`                       |
+| `chart_max`          | number  | The watts at which every consumer's line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line. A consumer's own `chart_max` wins                                                                                                             | The most drawn                |
+| `rooms`              | string  | The areas above the list, as `pills` or `tiles` with each one's draw. Choosing one shows only its consumers. `none` leaves them out                                                                                                                                                            | `none`                        |
+| `chart`              | boolean | A chart of the consumers' draw hour by hour over the last 24 hours, with the whole home's behind it when `house_total` is set                                                                                                                                                                  | `false`                       |
+| `chart_rows`         | number  | The chart's height in rows of a sections view, 1, 2 or 3                                                                                                                                                                                                                                       | 1                             |
+| `house_total`        | string  | A power sensor for the whole home, such as an electricity meter reader's. The status line, the chart and the share extra compare the consumers with it                                                                                                                                         |                               |
+| `extras`             | list    | Any of `share`, `baseline`, `alerts` and `devices`, shown in that order (see [Extras](#extras))                                                                                                                                                                                                |                               |
+| `extras_position`    | string  | `below` puts the extras under the list, `tabs` in tabs beside it                                                                                                                                                                                                                               | `below`                       |
+| `default_tab`        | string  | With the extras in tabs, the tab open at first. `consumers` or one of the extras. A tab the card doesn't show falls back to the first                                                                                                                                                          | `consumers`                   |
+| `baseline_always_on` | boolean | Whether the `baseline` extra counts the consumers marked `always_on`                                                                                                                                                                                                                           | `false`                       |
+| `alert_types`        | list    | What the `alerts` extra lists, any of `unavailable` (consumers without a reading), `more` and `less` (than usual)                                                                                                                                                                              | all three                     |
+| `list_rows`          | number  | The list's greatest height in rows of a sections view while the card follows its content. A longer list scrolls                                                                                                                                                                                | 4                             |
+| `tap_action`         | object  | What tapping a row does, as for Home Assistant's own cards, on the row's power sensor                                                                                                                                                                                                          | `action: more-info`           |
+| `hold_action`        | object  | What holding a row does                                                                                                                                                                                                                                                                        | none                          |
+| `double_tap_action`  | object  | What a double tap on a row does                                                                                                                                                                                                                                                                | none                          |
+
+### Options set in YAML only
+
+| Name     | Type   | Description                                                                                                   | Default                             |
+| -------- | ------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `rows`   | number | The card's height in rows of a sections view, where there is no layout tab, such as a masonry view or a stack | by its content, see [Sizes](#sizes) |
+| `height` | number | The card's height in pixels, for a dashboard fitted by the pixel such as a kiosk. Not in the line layout      |                                     |
 
 A consumer in `entities` can be an object with these:
 
@@ -101,13 +109,14 @@ with several, such as a two-gang wall switch, gets no power button unless `switc
 ## What it shows
 
 The header has the title, the consumers' draw added up and a status line with how many are drawing, and with
-`house_total`, the whole home's draw and the consumers' share of it.
+`house_total`, the whole home's draw and the consumers' share of it. With nothing drawing and no `house_total`, the
+status line is left out.
 
 A row is a consumer, with its icon, its name, its area when the card shows more than one, its draw now and its energy
 over the last 24 hours. With `row_style: bar`, a bar shows the draw now on a logarithmic scale, so a 5 W router stays
 visible beside an 800 W dryer, warm from 300 W up, under a line of the last 24 hours. With `blocks`, each of the 24
 hours is a block, faint for nothing drawn, in the theme's accent for small draws and warm for large ones. Tapping a row
-opens the power sensor's details. A consumer without a reading says so and is never folded away. The idle consumers, or
+opens the power sensor's details, or does what `tap_action` says. A consumer without a reading says so and is never folded away. The idle consumers, or
 those past `count`, slide open under the list from the line that names them.
 
 The round icon shows the draw, warm from 300 W up, or with `toggles` the switch, green while it is on and in the
@@ -118,24 +127,38 @@ the hour under way as the sensor's reading now. The energy is worked out from th
 sensor, so it stays right even when a device reports its energy wrong. A power sensor needs `state_class: measurement`
 for Home Assistant to keep its statistics. Most integrations set it.
 
+### Layouts
+
+- **`full`** shows the header and whichever of the chart, the rooms, the list and the extras are set.
+- **`line`** is one row: the consumers' draw now, with the title, how many are drawing and their share of the whole home
+  under it, and a chart of their last 24 hours at the right. Tapping it opens the whole card over it, which Escape or
+  a tap outside closes.
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/line-light.png#gh-light-mode-only" width="510" alt="The consumers as one row, 2.39 kW drawn now by eight of them, 81 percent of the total, with their last 24 hours against the total at the right">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="510" alt="The consumers as one row, 2.39 kW drawn now by eight of them, 81 percent of the total, with their last 24 hours against the total at the right">
+</p>
+
 ### Extras
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-light.png#gh-light-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the total consumption, 54 % of 47.1 kWh, and nothing that stands out">
-<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-dark.png#gh-dark-mode-only" width="410" alt="The three largest consumers, then what is drawn at night, 141 W led by a desktop PC, the consumers' share of the total consumption, 54 % of 47.1 kWh, and nothing that stands out">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-light.png#gh-light-mode-only" width="410" alt="The three largest consumers, then the consumers' share of the total consumption, 54 % of 47.1 kWh, what is drawn at night, 141 W led by a desktop PC, and nothing that stands out">
+<img src="https://raw.githubusercontent.com/jesmak/power-consumers-card/main/docs/images/extras-dark.png#gh-dark-mode-only" width="410" alt="The three largest consumers, then the consumers' share of the total consumption, 54 % of 47.1 kWh, what is drawn at night, 141 W led by a desktop PC, and nothing that stands out">
 </p>
 
-- **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
-  stood. Any binary sensor works, such as a threshold helper on the plug's power or an appliance's own integration.
+The extras come in this order, below the list or as tabs, whatever order `extras` names them in.
+
+- **`share`** is the consumers' energy over the last 24 hours against the whole home's, with the four largest by name.
+  It needs `house_total`.
 - **`baseline`** is what the consumers draw all night. For each, it takes the lowest hourly mean between 02 and 05 of
   each of the last seven nights, and of those the middle night, so one night of laundry doesn't decide it. Consumers marked `always_on` are
   left out unless `baseline_always_on` is set. It adds them up and tells what that comes to in a year.
-- **`share`** is the consumers' energy over the last 24 hours against the whole home's, with the four largest by name.
-  It needs `house_total`.
 - **`alerts`** lists consumers without a reading, and those whose last 24 hours used at least half as much again as an
   average day of the week before, or at most two thirds of it, when that is also at least 0.1 kWh off. `alert_types`
   picks which of these it lists, and a consumer with `alerts: false` is left out, such as a washing machine that runs
   twice a week and so always stands out.
+- **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
+  stood. Any binary sensor works, such as a threshold helper on the plug's power or an appliance's own integration.
 
 ### WashData
 
@@ -171,14 +194,31 @@ row's name takes the row's width beside the icon, its draw and energy go under i
 line of the last 24 hours or the area. Names wrap when they are long. The room pills and the tabs keep to one line and
 scroll sideways when they don't fit, fading at the edge where there are more. A mouse drags them.
 
-Held to a height, by `height_mode` or by rows in a sections view, the header, the status line, the chart, the room pills
-and the tabs stay in view and the list scrolls below them, with the room tiles above it and the line of idle consumers
-and the extras under it. Names then keep to one line each, cut short with an ellipsis, with the whole name as a tooltip.
-The card never gets lower than these and one row need, which is three rows in a sections view, four with the chart.
+Under 400 pixels its padding narrows. In the tabs, each extra has an icon beside its name. Where the names and icons
+don't fit, the icons are left out, and where the names alone don't fit, the tabs show only the icons, with each name as
+a tooltip.
 
-On automatic rows in a sections view the card takes whole rows, so the cards under it stay on the rows, or with
-`row_step: half` half rows. The room left over goes to the chart, or without one between the parts. With
-`max_height`, it grows the same way up to that height rounded down to its rows.
+Its height is in whole rows of a sections view, from the layout tab, or from `rows` where there is none. Without either
+the card follows its content on whole rows, with the list no taller than `list_rows`, past which it scrolls. The room
+left over on the last row goes to the chart, or without one to the rows, each a few pixels taller, and what they can't
+take goes between the list's parts, such as above the line of idle consumers. A card a few pixels over a whole row
+keeps to the row under it, its rows a little tighter, and a list a few pixels too long for its room does the same rather
+than scroll. A `height`
+in pixels holds the card to that height instead, wherever the layout tab doesn't set its rows.
+
+Held to a height, the header, the status line, the chart, the room pills and the tabs stay in view and the list scrolls
+below them, with the room tiles above it and the line of idle consumers and the extras under it. Names then keep to one
+line each, cut short with an ellipsis, with the whole name as a tooltip. The card is never held lower than these and
+one row need, and the layout tab allows no fewer rows than that.
+
+| Parts                               | Least rows |
+| ----------------------------------- | ---------- |
+| The list                            | 3          |
+| The chart and the list              | 4          |
+| The chart, pills, tabs and the list | 5          |
+| A 3-row chart and the list          | 6          |
+
+The line layout is one row.
 
 ## Examples
 
@@ -240,6 +280,15 @@ extras:
   - devices
 ```
 
+## Upgrading from 1.x
+
+A card with `height_mode`, `max_height`, `row_step` or `scroll_indicator` shows an error that names them until they are
+removed. A card held by `height_mode: fixed` keeps its `height`, or better, gets its rows from the layout tab, or from
+`rows` where there is none. In place of `max_height`, `list_rows` sets the list's greatest height in rows. The card always ends
+on whole rows, and its list always shows a thin scrollbar with fading edges when it scrolls.
+
+An empty title no longer takes the header away. The header keeps the draw now, without the title.
+
 ## Translating
 
 The card's texts are in `src/localize/languages/`, one JSON file per language, named by its language code. English
@@ -264,10 +313,14 @@ the file the Marketplace installs and is committed to the repository.
 | `src/power-consumers-card.ts` | The card itself                                                                                   |
 | `src/editor.ts`               | The visual editor                                                                                 |
 | `src/consumers.ts`            | Choosing the consumers and their switches, the last 24 hours, energy, the baseline and the alerts |
-| `src/height.ts`               | The height mode, shared with the author's other cards                                             |
-| `src/rows.ts`                 | Rounding to the rows of a sections view, shared with the author's other cards                     |
+| `src/types.ts`                | The configuration                                                                                 |
+| `src/list-size.ts`            | The card's height on the rows of a sections view, shared with the author's other cards            |
+| `src/actions.ts`              | Tap, hold and double tap, shared with the author's other cards                                    |
+| `src/look.ts`                 | The look shared with the author's other cards                                                     |
 | `src/fade.ts`                 | The fading edges of what scrolls, shared with the author's other cards                            |
 | `src/side-scroll.ts`          | The rows of buttons that scroll sideways, the room pills and the tabs                             |
+| `src/editor-parts.ts`         | The editor's parts shared with the author's other cards                                           |
+| `src/hass.ts`                 | The little of Home Assistant's types the card needs                                               |
 | `src/localize/languages/`     | The card's texts, one JSON file per language                                                      |
 | `docs/screenshots.json`       | The made-up data the README's screenshots are taken from                                          |
 | `tests/`                      | Tests, run with vitest                                                                            |

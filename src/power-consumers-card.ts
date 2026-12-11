@@ -2,14 +2,18 @@
  * A dashboard card for what is drawing power: any power sensors, from whole areas or one by one, with each one's draw now,
  * its last 24 hours and the energy they add up to. Optionally the rooms as pills or tiles that filter the list, a chart of
  * the consumers against the whole home, toggles for their switches, and extras below the list or in tabs: running
- * appliances, the draw at night, the consumers' share of the home and what stands out.
+ * appliances, the draw at night, the consumers' share of the home and what stands out. As a line it is one row of a
+ * sections view, which opens the whole card over itself.
  */
 import { LitElement, css, html, nothing, svg } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 
-import { CARD_VERSION, DEFAULT_SCROLL_INDICATOR, HOT_W } from "./const";
+import { GestureDetector, isTappable } from "./actions";
+import type { Gesture } from "./actions";
+import { CARD_VERSION, HOT_W } from "./const";
 import {
     areaOf,
     baseline,
@@ -32,19 +36,27 @@ import {
 } from "./consumers";
 import type { Consumer } from "./consumers";
 import "./editor";
-import { ScrollFade, fadeStyles, scrollIndicator, validScrollIndicator } from "./fade";
+import { ScrollFade, fadeStyles } from "./fade";
 import type { HomeAssistant, StatisticRow } from "./hass";
-import { gridMinRows, heightCardSize, heightStyle, validHeight } from "./height";
+import {
+    cardSize,
+    filledHeights,
+    gridRows,
+    heightStyle,
+    listHeight,
+    removedOptions,
+    rowsHeight,
+    validHeight,
+    validListRows,
+    validRows,
+    wholeRows,
+} from "./list-size";
+import { formatEnergy, formatPower, formatScale, powerParts } from "./format";
 import { browserLanguage, translate } from "./localize/localize";
+import { lookDialog, lookHeader, lookLine, lookPills, lookPlot, lookScroll, lookTip, markBar, placeDialog } from "./look";
 import { SideScroll, sideScrollStyles } from "./side-scroll";
-import { drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
+import { EXTRAS } from "./types";
 import type { Extra, PowerConsumersCardConfig } from "./types";
-
-console.info(
-    `%c  POWER-CONSUMERS-CARD \n%c  ${CARD_VERSION}    `,
-    "color: orange; font-weight: bold; background: black",
-    "color: white; font-weight: bold; background: dimgray",
-);
 
 interface CardRegistration {
     type: string;
@@ -53,16 +65,6 @@ interface CardRegistration {
     documentationURL?: string;
     preview?: boolean;
 }
-
-const registry = window as unknown as { customCards?: CardRegistration[] };
-registry.customCards = registry.customCards ?? [];
-registry.customCards.push({
-    type: "power-consumers-card",
-    name: translate(browserLanguage(), "common.name"),
-    description: translate(browserLanguage(), "common.description"),
-    documentationURL: "https://github.com/jesmak/power-consumers-card",
-    preview: true,
-});
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -73,39 +75,82 @@ const REFETCH_MS = 15 * 60_000;
 /** The days of statistics fetched: the last 24 hours and the days the baseline and the alerts compare with. */
 const FETCH_DAYS = 8;
 
-const EXTRAS: Extra[] = ["devices", "baseline", "share", "alerts"];
+const LAYOUTS = ["full", "line"];
+const CHART_ROWS = [1, 2, 3];
 
 /** WashData's program states that name no program (its sensor.py, 0.6.2). */
 const NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
 
+/** A sections view's row with its gap, and the gap between a card's parts. */
+const ROW_STEP_PX = 64;
+const GAP_PX = 8;
+
 /**
- * A held card's header, status line, the line under the list and its padding and border, without its one row. Measured
- * live, as is a row: 52 px with its blocks, 63 with its line over its bar.
+ * The least height of the card's parts, for the least rows it can be held to: its padding, the header with the line under
+ * it, the room pills, the tabs and one consumer's row, each with its gap. Measured live.
  */
-const MINIMUM_PX = 44 + 19 + 40 + 26;
-const ROW_PX = { bar: 63, blocks: 52 };
+const LEAST = { padding: 32, header: 54, pills: 26, tabs: 34, row: 50 };
 
-/** The chart's own height before it takes any room left over. */
-const CHART_PX = 56;
+/** The chart's hours under its plot. */
+const AXIS_PX = 18;
 
-/** The tabs' row and the gap under it, when the extras are in tabs. Measured live: 29 px and 8. */
-const TABS_PX = 37;
+/** The line's chart of the last 24 hours, on a card under 400 px and on a wider one, and its height. */
+const LINE_CHART_PX = { narrow: 80, wide: 130, height: 30 };
+
+/** Under this many pixels of card the padding is 12 px, as card-look.md has it. */
+const NARROW_PX = 400;
+
+/** The least room between two of the chart's numbers, a plate's height and a little air. */
+const SCALE_ROOM_PX = 18;
+
+/** How far the chart's plates keep from its edge. */
+const PLATE_GAP_PX = 3;
+
+/** Room for a height measured in fractions of a pixel. */
+const SLACK_PX = 0.01;
+/** A tab's padding on both sides, its icon, the gap after the icon, and the gap between tabs. */
+const TAB_PAD_PX = 20;
+const TAB_ICON_PX = 18;
+const TAB_ICON_GAP_PX = 6;
+const TAB_GAP_PX = 4;
+/** How much wider the chosen tab's bolder name is at most. */
+const BOLD_ROOM = 1.06;
+const TAB_ICONS: Record<string, string> = {
+    list: "mdi:power-plug-outline",
+    devices: "mdi:washing-machine",
+    baseline: "mdi:weather-night",
+    share: "mdi:chart-donut",
+    alerts: "mdi:alert-circle-outline",
+};
+/** How much a row's padding may grow above and below, so a bar row's 58 px may become 74. */
+const STRETCH_PX = 8;
+/** How much a row's or an extra's line's padding may shrink above and below, so a list a few pixels over its room fits. */
+const SQUEEZE_PX = 3;
+
+/** The stretch, as a negative one, that fits rows `over` pixels past their room, or none when squeezing can't. */
+export function squeezed(over: number, rows: number): number {
+    if (over <= 0 || !rows || over > rows * 2 * SQUEEZE_PX) return 0;
+    return -Math.min(SQUEEZE_PX, Math.ceil((over / (2 * rows)) * 64) / 64);
+}
 
 const px = (value: string) => parseFloat(value) || 0;
 
+/** A step for a chart's scale that gives about three lines: 1, 2, 2.5 or 5 times a power of ten. */
+export function niceStep(max: number): number {
+    const rough = Math.max(1, max) / 3;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    return [1, 2, 2.5, 5, 10].map((m) => m * power).find((step) => step >= rough) ?? 10 * power;
+}
+
 /**
- * A chart's faint grid, behind its lines: across it at the shares of its height given, and down it at its quarters, where
- * the 24 hours' axis has its labels.
+ * A chart's faint grid, behind its lines: across it at the values given, as shares of its height, and down it at its
+ * quarters, where the 24 hours' axis has its labels.
  */
 const chartGrid = (width: number, height: number, across: number[]) =>
     svg`${across.map((share) => svg`<line class="grid" x1="0" x2=${width} y1=${share * height} y2=${share * height} />`)}${[
         0.25, 0.5, 0.75,
     ].map((share) => svg`<line class="grid" x1=${share * width} x2=${share * width} y1="0" y2=${height} />`)}`;
 
-/** The parts the card itself puts in its ha-card, one after another. */
-const CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
-
-@customElement("power-consumers-card")
 export class PowerConsumersCard extends LitElement {
     @property({ attribute: false }) public hass?: HomeAssistant;
     /** Set by the dashboard: "grid" in a sections view. */
@@ -119,13 +164,21 @@ export class PowerConsumersCard extends LitElement {
     @state() private tab?: string;
     /** Hourly means by entity, from the recorder. */
     @state() private hours = new Map<string, Map<number, number>>();
-    @state() private filled = 0;
-    @state() private spare = 0;
-    @state() private width = 0;
+    /**
+     * The room whole rows leave over, which goes to the chart, and what each row's padding grows or shrinks by, top and
+     * bottom, so the card ends on its row. Set on the card's style without a render, as a render would rewrite the style
+     * and drop the height the card is held to for a frame.
+     */
+    private spare = 0;
+    private stretch = 0;
+    private loose = 0;
+    private lead = 0;
+    @state() private narrow = false;
+    @state() private legendFits = true;
+    /** What the tabs show: their icons and names, their names alone when that is too wide, and their icons alone after that. */
+    @state() private tabsShow: "both" | "names" | "icons" = "both";
     /** While the fold slides open or shut, so the rows the card fills move with it. */
     @state() private sliding = false;
-    /** The tabs' row and the gap under it as last measured, as how they wrap depends on the width and the language. */
-    @state() private tabsHeight = TABS_PX;
     private fetchedFor = "";
     private fetchedAt = 0;
     private fetching = false;
@@ -137,15 +190,22 @@ export class PowerConsumersCard extends LitElement {
     private showAreas = false;
     private slideTimer?: number;
     private watched: string[] = [];
+    private readonly gestures = new Map<string, GestureDetector>();
+    /** The part a touch pinned its popup to, which a touch elsewhere lets go. */
+    private pinned?: HTMLElement;
+    /** Set while a touch on a row's graph shows its popup, so the touch doesn't also act as a tap on the row. */
+    private graphTouched = false;
+    /** The whole card, drawn in the line's dialog while it is open. */
+    private inner?: PowerConsumersCard;
 
     constructor() {
         super();
         new ScrollFade(
             this,
-            () => (this.heightStyle() ? this.renderRoot.querySelectorAll<HTMLElement>(".list") : []),
-            () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR),
+            () => this.renderRoot.querySelectorAll<HTMLElement>(".list"),
+            () => "both",
         );
-        new SideScroll(this, () => this.renderRoot.querySelectorAll<HTMLElement>(".side-scroll"));
+        new SideScroll(this, () => this.renderRoot.querySelectorAll<HTMLElement>(".look-side-scroll"));
     }
 
     public static getConfigElement(): HTMLElement {
@@ -164,6 +224,9 @@ export class PowerConsumersCard extends LitElement {
     }
 
     public setConfig(config: PowerConsumersCardConfig): void {
+        const fail = (key: string, values: Record<string, string | number> = {}) => {
+            throw new Error(this.format(translate(browserLanguage(), `common.${key}`), values));
+        };
         if (
             !config ||
             (config.areas !== undefined && !Array.isArray(config.areas)) ||
@@ -171,8 +234,10 @@ export class PowerConsumersCard extends LitElement {
             (config.exclude !== undefined && !Array.isArray(config.exclude)) ||
             (config.extras !== undefined && !Array.isArray(config.extras))
         ) {
-            throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+            fail("invalid_configuration");
         }
+        const removed = removedOptions(config);
+        if (removed.length) fail("removed_options", { options: removed.join(", ") });
         const choices: [unknown, string[]][] = [
             [config.show, ["all", "top", "fold", "none"]],
             [config.sort, ["power", "fixed"]],
@@ -181,27 +246,30 @@ export class PowerConsumersCard extends LitElement {
             [config.extras_position, ["below", "tabs"]],
             [config.default_tab, ["consumers", ...EXTRAS]],
         ];
-        if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) {
-            throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
-        }
-        if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
-        if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
-        if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+        if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) fail("invalid_configuration");
+        if (config.layout != null && !LAYOUTS.includes(config.layout)) fail("invalid_layout");
+        if (config.chart_rows != null && !CHART_ROWS.includes(config.chart_rows)) fail("invalid_chart_rows");
+        const least = minRows(config);
+        if (!validRows(config, least)) fail("invalid_rows", { min: least });
+        if (!validHeight(config, least)) fail("invalid_height", { min: rowsHeight(least) });
+        if (!validListRows(config)) fail("invalid_list_rows");
         // The statistics are fetched again only when the sensors change, which willUpdate sees, not on every edit.
         this.config = { ...config };
     }
 
+    private get isLine(): boolean {
+        return this.config?.layout === "line";
+    }
+
     public getCardSize(): number {
-        return heightCardSize(this.config ?? {}, 2 + Math.min(this.consumers.length, 8), this.minimumHeight());
+        return this.isLine ? 2 : cardSize(this.config ?? {}, minRows(this.config ?? {}) - 1);
     }
 
+    /** With no rows or height of its own the card follows its content, which the layout tab calls automatic. The line is one row. */
     public getGridOptions(): Record<string, unknown> {
-        return { columns: 12, min_columns: 9, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
-    }
-
-    private minimumHeight(): number {
-        const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
-        return MINIMUM_PX + ROW_PX[this.config?.row_style ?? "bar"] + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
+        if (this.isLine) return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+        const rows = gridRows(this.config ?? {});
+        return { columns: 12, min_columns: 9, min_rows: minRows(this.config ?? {}), ...(rows === undefined ? {} : { rows }) };
     }
 
     public connectedCallback(): void {
@@ -211,6 +279,7 @@ export class PowerConsumersCard extends LitElement {
             if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
             this.requestUpdate();
         }, 60_000);
+        document.addEventListener("pointerdown", this.unpin, true);
         // A card moved in edit mode is disconnected and connected again, and its observers start over at the next render.
         this.requestUpdate();
     }
@@ -221,6 +290,9 @@ export class PowerConsumersCard extends LitElement {
         this.resizes?.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
         window.clearTimeout(this.slideTimer);
+        document.removeEventListener("pointerdown", this.unpin, true);
+        this.stopFollowing();
+        for (const detector of this.gestures.values()) detector.dispose();
         this.sliding = false;
     }
 
@@ -233,7 +305,7 @@ export class PowerConsumersCard extends LitElement {
 
     protected willUpdate(): void {
         if (!this.hass || !this.config) return;
-        this.consumers = consumersOf(this.hass, this.config, (state) => deviceName(this.hass!, state));
+        this.consumers = consumersOf(this.hass, this.config, (state, shared) => deviceName(this.hass!, state, shared));
         const each = everyone(this.consumers);
         const extra = [this.config.house_total, ...each.flatMap((c) => [c.switch, c.running, ...Object.values(c.washdata ?? {})])].filter(
             Boolean,
@@ -243,6 +315,7 @@ export class PowerConsumersCard extends LitElement {
         if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
         if (this.room && !this.consumers.some((c) => c.area === this.room)) this.room = undefined;
         this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c) => c.area)).size > 1;
+        if (this.inner) this.inner.hass = this.hass;
     }
 
     /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
@@ -273,121 +346,287 @@ export class PowerConsumersCard extends LitElement {
     protected updated(): void {
         const card = this.renderRoot.querySelector("ha-card");
         if (card) this.resizes?.observe(card);
+        markBar(this, this.renderRoot.querySelector<HTMLElement>(".look-scroll"));
+        this.trackEnds();
         this.measureSoon();
+    }
+
+    /**
+     * The list's scrollbar starts and ends where its content does: inside the padding of a row or an extra's line at its top
+     * or bottom, and level with the edge of a panel or the fold.
+     */
+    private trackEnds(): void {
+        const list = this.renderRoot.querySelector<HTMLElement>("ha-card > .list");
+        const body = list?.firstElementChild;
+        if (!list || !body) return;
+        const inset = (edge: "firstElementChild" | "lastElementChild"): string => {
+            let at: Element | null = body[edge];
+            while (at && !at.matches(".row, .kv, .panel, .fold")) at = at[edge];
+            if (at?.matches(".row")) return "calc(5px + var(--pc-stretch, 0px))";
+            if (at?.matches(".kv")) return "calc(6px + var(--pc-stretch, 0px))";
+            return "0px";
+        };
+        list.style.setProperty("--pc-track-start", inset("firstElementChild"));
+        list.style.setProperty("--pc-track-end", inset("lastElementChild"));
     }
 
     private measureSoon(): void {
         cancelAnimationFrame(this.frame ?? 0);
-        this.frame = requestAnimationFrame(() => this.fillRows());
+        this.frame = requestAnimationFrame(() => {
+            const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
+            if (!card?.offsetWidth) return;
+            const narrow = card.offsetWidth < NARROW_PX;
+            if (narrow !== this.narrow) {
+                this.narrow = narrow;
+                return;
+            }
+            if (this.isLine) return;
+            this.alignEnds();
+            if (this.measureLegend() && this.measureTabs()) this.fillRows();
+        });
+    }
+
+    /** The chart's legend shows only while it fits on one line beside the top number. Returns false when that changed. */
+    private measureLegend(): boolean {
+        const plot = this.renderRoot.querySelector<HTMLElement>(".chart .look-plot");
+        const legend = plot?.querySelector<HTMLElement>(".look-legend");
+        if (!plot || !legend) return true;
+        const top = plot.querySelector<HTMLElement>(".scale.top");
+        const room = plot.clientWidth - 2 * PLATE_GAP_PX - (top ? top.offsetWidth + 2 * PLATE_GAP_PX : 0);
+        const fits = legend.scrollWidth <= room + SLACK_PX;
+        if (fits === this.legendFits) return true;
+        this.legendFits = fits;
+        return false;
     }
 
     /**
-     * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
-     * with `row_step: half`, up to the limit of a card that grows up to one. The room left over goes to the chart, or with
-     * no chart between the parts.
+     * Picks what the tabs show, from widths measured whatever they show now: a name stays measurable while hidden, and
+     * the chosen tab's bolder name is counted for every tab, so choosing one never changes what they show. Returns false
+     * when that changed.
+     */
+    private measureTabs(): boolean {
+        const tabs = this.renderRoot.querySelector<HTMLElement>(".tabs");
+        const buttons = [...(tabs?.querySelectorAll<HTMLElement>("button") ?? [])];
+        if (!tabs || !buttons.length) return true;
+        const names = buttons.map((button) => button.querySelector<HTMLElement>(".tab-name")?.getBoundingClientRect().width ?? 0);
+        const room = tabs.clientWidth + SLACK_PX;
+        const width = (name: (index: number) => number) =>
+            buttons.reduce((sum, _, i) => sum + TAB_PAD_PX + name(i), 0) + (buttons.length - 1) * TAB_GAP_PX;
+        const bold = (i: number) => names[i]! * BOLD_ROOM;
+        const show = width((i) => TAB_ICON_PX + TAB_ICON_GAP_PX + bold(i)) <= room ? "both" : width(bold) <= room ? "names" : "icons";
+        if (show === this.tabsShow) return true;
+        this.tabsShow = show;
+        return false;
+    }
+
+    /**
+     * A value against the card's right edge ends with its last stroke there, pulled out by the room its font leaves after
+     * its last character, as card-look.md has it.
+     */
+    private alignEnds(): void {
+        const context = document.createElement("canvas").getContext("2d");
+        for (const end of this.renderRoot.querySelectorAll<HTMLElement>(".look-header .reading, .row .power, .row .energy, .kv .value")) {
+            end.style.removeProperty("margin-inline-end");
+            const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
+            let last: Text | undefined;
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (node.textContent?.trim()) last = node as Text;
+            }
+            const text = last?.textContent?.trimEnd() ?? "";
+            if (!context || !last?.parentElement || !text) continue;
+            const range = document.createRange();
+            range.setStart(last, text.length - 1);
+            range.setEnd(last, text.length);
+            const style = getComputedStyle(last.parentElement);
+            context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const room = range.getBoundingClientRect().width - context.measureText(text.slice(-1)).actualBoundingBoxRight;
+            if (room > 0) end.style.marginInlineEnd = `${-room}px`;
+        }
+    }
+
+    /**
+     * Following its content in a sections view, the card ends on a whole row. Its list scrolls past `list_rows`, and gets
+     * what the whole row leaves over then. Otherwise that goes to the chart, or with no chart under the list. With the
+     * extras in tabs the list is always `list_rows` high, so the card keeps its height whichever tab is open. The height is
+     * the one the card comes to once its fold has slid, so it slides there with it.
      */
     private fillRows(): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
-        if (!card || !card.clientWidth) return;
-        const scale = drawnScale(card);
-        const width = Math.round(card.getBoundingClientRect().width / scale);
-        if (width !== this.width) this.width = width;
-        const limit = fillLimit(this.config ?? {}, this.layout, this.minimumHeight());
-        const held = !limit && Boolean(this.heightStyle());
-        if (!limit && !held) {
-            if (this.filled) this.filled = 0;
-            if (this.spare) this.spare = 0;
+        const list = card?.querySelector<HTMLElement>(":scope > .list");
+        if (!card || !list) return;
+        const body = list.firstElementChild as HTMLElement | null;
+        // The rows and the extras' lines, and their heights without their stretch, those in a fold counted when it ends open.
+        const rows = [...list.querySelectorAll<HTMLElement>(".main, .kv")].filter((row) => !row.closest(".fold-body:not(.open)")).length;
+        // The gaps between the list's parts, such as its rows and the line of idle ones, which take what the rows can't.
+        const gaps = Math.max(0, [...(body?.children ?? [])].filter((part) => part.getBoundingClientRect().height > 0).length - 1);
+        const content = (body?.getBoundingClientRect().height ?? 0) + this.foldChange(list) - rows * 2 * this.stretch - gaps * this.loose;
+        if (this.layout !== "grid" || this.heightStyle() !== "") {
+            card.style.minHeight = "";
+            list.style.removeProperty("max-height");
+            list.style.removeProperty("min-height");
+            this.setSpare(0);
+            // Held to a height, the list's room is set, and the rows squeeze into it when they are a few pixels over.
+            const listStyle = getComputedStyle(list);
+            const room = list.clientHeight - px(listStyle.paddingTop) - px(listStyle.paddingBottom);
+            const stretch = this.heightStyle() !== "" ? squeezed(content - room, rows) : 0;
+            this.setStretch(stretch);
+            this.setLoose(0);
+            this.setLead(0);
             return;
         }
+        const box = card.getBoundingClientRect();
         const style = getComputedStyle(card);
-        let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
-        const parts = [...card.querySelectorAll<HTMLElement>(CARD_PARTS)];
-        const tabs = card.querySelector<HTMLElement>(":scope > .tabs");
-        const tabsHeight = tabs ? Math.ceil(tabs.getBoundingClientRect().height / scale + px(style.rowGap)) : TABS_PX;
-        if (tabsHeight !== this.tabsHeight) this.tabsHeight = tabsHeight;
-        for (const part of parts) {
-            const partStyle = getComputedStyle(part);
-            const inner = part.classList.contains("list") ? (part.firstElementChild as HTMLElement | null) : null;
-            const height = part.classList.contains("list")
-                ? (inner?.getBoundingClientRect().height ?? 0) / scale + this.foldChange(part, scale)
-                : part.classList.contains("chart")
-                  ? // The chart has grown by the spare room given to it, which is no content of its own.
-                    part.getBoundingClientRect().height / scale - this.spare
-                  : part.getBoundingClientRect().height / scale;
-            content += px(partStyle.marginTop) + height + px(partStyle.marginBottom);
+        const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
+        const listBox = list.getBoundingClientRect();
+        const most = listHeight(this.config ?? {});
+        const tabbed = card.classList.contains("tabbed");
+        const tall = tabbed ? Math.max(content, most) : content;
+        // The chart has grown by the room given to it, which is no content of its own.
+        const rest = listBox.top - box.top - this.spare - this.lead + foot - SLACK_PX;
+        const fill = filledHeights(rest, tall, most);
+        // A card a few pixels over its last whole row takes a row less and squeezes its rows, rather than leaving most of a
+        // row empty under them. With the extras in tabs the list keeps its height, which its rows can't make less.
+        const fewer = fill.card - ROW_STEP_PX;
+        if (
+            !tabbed &&
+            fill.list === undefined &&
+            fewer >= rowsHeight(minRows(this.config ?? {})) &&
+            squeezed(rest + tall - fewer, rows) < 0
+        ) {
+            fill.card = fewer;
         }
-        content += Math.max(0, parts.length - 1) * px(style.rowGap);
-        if (held) {
-            const spare = heldSpare(card.getBoundingClientRect().height / scale, content);
-            if (this.filled) this.filled = 0;
-            if (spare !== this.spare) this.spare = spare;
-            return;
+        card.style.minHeight = `${fill.card}px`;
+        list.style.minHeight = tabbed ? `${most}px` : "";
+        // Rounded down to the 1/64 px a browser lays out in, and half a pixel left unplaced, so it can't feed back.
+        const floor = (value: number) => Math.max(0, Math.floor(value * 64) / 64);
+        const charted = card.classList.contains("charted");
+        // What the list's room leaves under its rows: the whole row's, or the list's held height's when it all fits there.
+        let left: number;
+        if (fill.list === undefined) {
+            list.style.removeProperty("max-height");
+            left = fill.card - rest - tall;
+            const spare = charted ? floor(left - 0.5) : 0;
+            this.setSpare(spare);
+            if (charted && left > 0) left = 0;
+        } else {
+            list.style.maxHeight = `${fill.list}px`;
+            this.setSpare(0);
+            left = fill.list - tall;
         }
-        const filled = filledHeight(content, this.config ?? {}, limit);
-        const spare = spareRoom(filled, content);
-        if (filled !== this.filled) this.filled = filled;
-        if (spare !== this.spare) this.spare = spare;
+        // Otherwise the rows take it, up to STRETCH_PX each above and below, and what is left stays under them. A list a few
+        // pixels over its room squeezes its rows instead.
+        const stretch =
+            left < 0 ? squeezed(-left, rows) : !tabbed && rows && left > 0 ? Math.min(STRETCH_PX, floor((left - 0.5) / (2 * rows))) : 0;
+        this.setStretch(stretch);
+        // What the rows can't take goes between the list's parts, so the last of them ends at the card's foot, or above a
+        // list of one part, such as the line of idle consumers alone.
+        const unused = !tabbed && fill.list === undefined && left > 0 ? floor(left - rows * 2 * Math.max(0, stretch) - 0.5) : 0;
+        this.setLoose(gaps ? floor(unused / gaps) : 0);
+        this.setLead(gaps ? 0 : unused);
+    }
+
+    private setLead(lead: number): void {
+        this.lead = lead;
+        this.setVar("--pc-lead", lead);
+    }
+
+    private setLoose(loose: number): void {
+        this.loose = loose;
+        this.setVar("--pc-loose", loose);
+    }
+
+    // Set every time, as a card drawn anew, such as after the line's dialog, starts without them.
+    private setSpare(spare: number): void {
+        this.spare = spare;
+        this.setVar("--pc-spare", spare);
+    }
+
+    private setStretch(stretch: number): void {
+        this.stretch = stretch;
+        this.setVar("--pc-stretch", stretch);
+    }
+
+    private setVar(name: string, value: number): void {
+        const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
+        if (value) card?.style.setProperty(name, `${value}px`);
+        else card?.style.removeProperty(name);
     }
 
     /**
      * How much the fold will still grow or shrink before its slide ends, so the card is on its rows as a slide begins. Shut,
      * it ends at nothing, open at its content's height.
      */
-    private foldChange(list: HTMLElement, scale: number): number {
-        const fold = list.querySelector<HTMLElement>(".fold");
+    private foldChange(list: HTMLElement): number {
+        const fold = list.querySelector<HTMLElement>(".fold-body");
         if (!fold) return 0;
         const end = fold.classList.contains("open") ? ((fold.firstElementChild as HTMLElement | null)?.scrollHeight ?? 0) : 0;
-        return end - fold.getBoundingClientRect().height / scale;
+        return end - fold.getBoundingClientRect().height;
     }
 
     private heightStyle(): string {
-        return heightStyle(this.config ?? {}, this.layout, this.minimumHeight());
-    }
-
-    private cardStyle(): string {
-        const style = filledStyle(this.config ?? {}, this.layout, this.minimumHeight(), this.filled);
-        return [style, this.spare ? `--pc-spare: ${this.spare}px` : ""].filter(Boolean).join("; ");
+        return heightStyle(this.config ?? {}, this.layout);
     }
 
     protected render(): TemplateResult | typeof nothing {
         if (!this.config || !this.hass) return nothing;
-        const config = this.config;
+        return this.isLine ? this.renderLine() : this.renderFull();
+    }
+
+    private renderFull(): TemplateResult {
+        const config = this.config!;
         const now = Date.now();
         const all = this.consumers;
         const inRoom = this.room ? all.filter((c) => c.area === this.room) : all;
-        const extras = (config.extras ?? []).filter((extra) => EXTRAS.includes(extra));
+        const extras = EXTRAS.filter((extra) => config.extras?.includes(extra));
         const tabs = config.extras_position === "tabs" && extras.length > 0;
         // With no rows shown, the consumers' tab goes and the extras are all there is.
         const listed = config.show !== "none";
         const keys: string[] = [...(listed ? ["list"] : []), ...(tabs ? extras : [])];
         const preset = config.default_tab === "consumers" ? "list" : config.default_tab;
         const tab = tabs ? ([this.tab, preset].find((key) => key !== undefined && keys.includes(key)) ?? keys[0]!) : "list";
-        const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
-        const held = Boolean(this.heightStyle());
-        // Held, the tiles scroll with the list, as how many rows of them there are depends on the rooms, and the minimum
+        const house = config.house_total ? watts(this.hass!.states[config.house_total]) : null;
+        const held = this.heightStyle() !== "";
+        // Held, the tiles scroll with the list, as how many rows of them there are depends on the rooms, and the least
         // height on the configuration alone. The pills keep to one line.
         const roomsScroll = held && config.rooms === "tiles";
-        const classes = [held && "held", config.chart && "charted", tabs && "tabbed", this.sliding && "sliding"].filter(Boolean).join(" ");
-        return html`<ha-card class=${classes} style=${this.cardStyle()} @transitionend=${this.slid}>
+        const classes = [
+            "full",
+            held && "held",
+            config.chart && "charted",
+            tabs && "tabbed",
+            this.narrow && "narrow",
+            this.sliding && "look-sliding",
+        ].filter(Boolean);
+        // Only the properties named here are the render's, so the card's min-height and its variables set by measuring stay.
+        const style = Object.fromEntries(
+            this.heightStyle()
+                .split(";")
+                .map((part) => part.split(":").map((side) => side.trim()))
+                .filter(([name, value]) => name && value),
+        );
+        return html`<ha-card class=${classes.join(" ")} style=${styleMap(style)} @transitionend=${this.slid}>
             ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : nothing} ${roomsScroll ? nothing : this.rooms(all)}
             ${
                 tabs
-                    ? html`<div class="tabs side-scroll" role="tablist">
+                    ? html`<div class="tabs look-side-scroll show-${this.tabsShow}" role="tablist">
                           ${keys.map(
                               (key) =>
                                   html`<button
                                       role="tab"
                                       aria-selected=${tab === key}
                                       class=${tab === key ? "on" : ""}
+                                      title=${this.tabsShow === "icons" ? this.text(key === "list" ? "common.consumers" : `extras.${key}`) : nothing}
+                                      aria-label=${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}
                                       @click=${() => (this.tab = key)}
                                   >
-                                      ${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}
+                                      ${this.tabsShow === "names" ? nothing : html`<ha-icon icon=${TAB_ICONS[key]}></ha-icon>`}
+                                      <span class="tab-name">${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}</span>
                                   </button>`,
                           )}
                       </div>`
                     : nothing
             }
-            <div class="list">
+            <div class="list look-scroll">
                 <div class="list-body">
                     ${roomsScroll ? this.rooms(all) : nothing}
                     ${
@@ -402,8 +641,8 @@ export class PowerConsumersCard extends LitElement {
                             ? html`<div class="extras">
                                   ${extras.map(
                                       (extra) =>
-                                          html`<div class="extra">
-                                              <h3>${this.text(`extras.${extra}`)}</h3>
+                                          html`<div class="panel">
+                                              <div class="panel-name"><span>${this.text(`extras.${extra}`)}</span></div>
                                               ${this.extra(extra, all, now, house)}
                                           </div>`,
                                   )}
@@ -412,28 +651,158 @@ export class PowerConsumersCard extends LitElement {
                     }
                 </div>
             </div>
-            <div class="marker" hidden></div>
-            <div class="tip" role="tooltip" hidden></div>
+            ${this.tipParts()}
         </ha-card>`;
     }
+
+    /** The hovered hour's line down a chart, and the popup with what was drawn in it. Drawn by hand, as they follow the pointer. */
+    private tipParts(): TemplateResult {
+        return html`<div class="marker" hidden></div>
+            <div class="look-tip" role="tooltip" hidden></div>`;
+    }
+
+    /** The line: the draw now, the title and how many are in use under it, and the last 24 hours at its right. */
+    private renderLine(): TemplateResult {
+        const config = this.config!;
+        const now = Date.now();
+        const all = this.consumers;
+        const total = totalPower(all);
+        const active = all.filter((c) => c.power !== null && c.power >= idleBelow(config)).length;
+        const house = config.house_total ? watts(this.hass!.states[config.house_total]) : null;
+        const title = this.titleText();
+        const sub = [
+            title,
+            this.format(this.text("common.active"), { count: active }),
+            house !== null && house > 0 ? this.format(this.text("common.of_home"), { share: Math.round((total / house) * 100) }) : "",
+        ]
+            .filter(Boolean)
+            .join(" · ");
+        const width = this.narrow ? LINE_CHART_PX.narrow : LINE_CHART_PX.wide;
+        return html`<ha-card class="line ${this.narrow ? "narrow" : ""}">
+            <div
+                class="look-line look-line-inset tap"
+                role="button"
+                tabindex="0"
+                aria-haspopup="dialog"
+                aria-label=${[this.power(total), sub].join(", ")}
+                @click=${this.openDialog}
+                @keydown=${(event: KeyboardEvent) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        this.openDialog();
+                    }
+                }}
+            >
+                <span class="look-disc" style=${active ? "--look-state: var(--pc-data)" : ""}>
+                    <ha-icon icon=${config.icon ?? "mdi:flash"}></ha-icon>
+                </span>
+                <span class="line-text">
+                    <span class="look-line-main">${this.powerHtml(total)}</span>
+                    <span class="line-sub" title=${sub}>${sub}</span>
+                </span>
+                <span class="line-chart" style="width: ${width}px">${this.miniChart(all, now)}</span>
+            </div>
+            <dialog
+                class="look-dialog"
+                aria-label=${title || this.text("common.title")}
+                @close=${this.dialogClosed}
+                @click=${this.dialogClick}
+            ></dialog>
+            ${this.tipParts()}
+        </ha-card>`;
+    }
+
+    /** The line's chart: the consumers' last 24 hours against the home's, without numbers. */
+    private miniChart(consumers: Consumer[], now: number): TemplateResult {
+        const { sums, house, max } = this.chartData(consumers, now);
+        const points = (values: number[]) =>
+            values.map((v, i) => `${((i / 23) * 100).toFixed(2)},${(30 - (v / max) * 28).toFixed(2)}`).join(" ");
+        return html`<div class="look-plot" style="height: ${LINE_CHART_PX.height}px">
+            <svg
+                viewBox="0 0 100 30"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                @pointermove=${(event: PointerEvent) => this.chartTip(event, now, sums, house, max, 28 / 30)}
+                @pointerleave=${this.hideTip}
+            >
+                ${house ? svg`<polyline class="home" points="0,30 ${points(house)} 100,30" />` : nothing}
+                <polyline class="mine" points="0,30 ${points(sums)} 100,30" />
+            </svg>
+        </div>`;
+    }
+
+    /** The whole card in the line's dialog, over the line. Escape, a tap outside it, or its line closes it. */
+    private readonly openDialog = (): void => {
+        const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.look-dialog");
+        const line = this.renderRoot.querySelector<HTMLElement>("ha-card");
+        if (!dialog || !line || dialog.open || !this.config) return;
+        this.hideTip();
+        const inner = document.createElement("power-consumers-card") as PowerConsumersCard;
+        // The whole card, without what makes it the line or holds it to a height.
+        const full: Partial<PowerConsumersCardConfig> = { ...this.config };
+        for (const key of ["layout", "rows", "height", "grid_options", "layout_options"] as const) delete full[key];
+        inner.setConfig(full as PowerConsumersCardConfig);
+        inner.hass = this.hass;
+        inner.toggleAttribute("in-dialog", true);
+        this.inner = inner;
+        dialog.replaceChildren(inner);
+        dialog.showModal();
+        placeDialog(dialog, line);
+        // The whole card draws only once it is in the page, and grows once its statistics come.
+        void inner.updateComplete.then(() => dialog.open && placeDialog(dialog, line));
+        window.addEventListener("resize", this.place);
+        window.addEventListener("scroll", this.place, true);
+    };
+
+    private readonly place = (): void => {
+        const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.look-dialog");
+        const line = this.renderRoot.querySelector<HTMLElement>("ha-card");
+        if (dialog?.open && line) placeDialog(dialog, line);
+    };
+
+    private readonly dialogClosed = (): void => {
+        this.stopFollowing();
+        this.renderRoot.querySelector<HTMLDialogElement>("dialog.look-dialog")?.replaceChildren();
+        this.inner = undefined;
+        this.renderRoot.querySelector<HTMLElement>(".look-line")?.focus();
+    };
+
+    private stopFollowing(): void {
+        window.removeEventListener("resize", this.place);
+        window.removeEventListener("scroll", this.place, true);
+    }
+
+    /** A tap on the backdrop, outside the dialog's box, closes it. */
+    private readonly dialogClick = (event: MouseEvent): void => {
+        const dialog = event.currentTarget as HTMLDialogElement;
+        const box = dialog.getBoundingClientRect();
+        const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+        if (event.target === dialog && outside) dialog.close();
+    };
 
     /**
      * The popup over a chart of the last 24 hours: the hour nearest the pointer, what was drawn in it by `lines`, and a
      * line down the chart at that hour with a dot on each of its lines, at `dots` down from the top as a share of its
-     * height. A line's hours are its points, a row of blocks' hours its cells. Drawn by hand, not with the redraw of the
-     * card, as it follows every movement of the mouse.
+     * height. A line's hours are its points, a row of blocks' hours its cells. A mouse shows it as it moves, a touch pins
+     * it until a touch elsewhere.
      */
     private tip(
         event: PointerEvent,
-        lines: (index: number) => string[],
+        lines: (index: number) => { heading?: string; rows: [string, string, string?][] },
         dots: (index: number) => string[] = () => [],
         cells = false,
     ): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
-        const tip = card?.querySelector<HTMLElement>(":scope > .tip");
+        const tip = card?.querySelector<HTMLElement>(":scope > .look-tip");
         const marker = card?.querySelector<HTMLElement>(":scope > .marker");
         const chart = event.currentTarget as HTMLElement;
-        if (!card || !tip || !marker || event.pointerType === "touch") return;
+        if (!card || !tip || !marker) return;
+        if (event.pointerType === "touch") {
+            if (event.type !== "pointerdown") return;
+            this.pinned = chart;
+        } else if (event.type === "pointerdown") {
+            return;
+        }
         // Inside the chart's border, where its drawing is.
         const box = chart.getBoundingClientRect();
         const left = box.left + chart.clientLeft;
@@ -452,46 +821,80 @@ export class PowerConsumersCard extends LitElement {
             ...dots(index).map((y, i) => Object.assign(document.createElement("b"), { className: i ? "second" : "", style: `top: ${y}` })),
         );
         marker.hidden = false;
-        tip.replaceChildren(...lines(index).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
+        const { heading, rows } = lines(index);
+        const element = (tag: string, className: string, text = "") =>
+            Object.assign(document.createElement(tag), { className, textContent: text });
+        tip.replaceChildren(
+            ...(heading ? [element("div", "tip-heading", heading)] : []),
+            ...rows.map(([name, value, swatch]) => {
+                const line = element("div", "tip-line");
+                if (swatch) line.append(Object.assign(element("i", "swatch"), { style: `background: ${swatch}` }));
+                line.append(element("span", "tip-name", name), element("b", "", value));
+                return line;
+            }),
+        );
         tip.hidden = false;
         const half = tip.offsetWidth / 2;
         tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x))}px`;
         tip.style.top = `${box.top - cardBox.top - 6}px`;
     }
 
-    private readonly hideTip = (): void => {
-        for (const part of this.renderRoot.querySelectorAll<HTMLElement>("ha-card > .tip, ha-card > .marker")) part.hidden = true;
+    private readonly hideTip = (event?: PointerEvent): void => {
+        // A touch's popup stays when its finger lifts, until a touch elsewhere.
+        if (event?.pointerType === "touch") return;
+        this.pinned = undefined;
+        for (const part of this.renderRoot.querySelectorAll<HTMLElement>("ha-card > .look-tip, ha-card > .marker")) part.hidden = true;
+    };
+
+    /** A touch outside the chart its popup is pinned to lets the popup go. */
+    private readonly unpin = (event: PointerEvent): void => {
+        if (!this.pinned || event.composedPath().includes(this.pinned)) return;
+        this.hideTip();
     };
 
     /** An hour of the last 24 by its place, the last being the hour under way. */
     private hourLabel(now: number, index: number): string {
-        return `${String(new Date(hourStart(now) - (23 - index) * HOUR_MS).getHours()).padStart(2, "0")}:00`;
+        return new Intl.DateTimeFormat(this.language(), { hour: "2-digit", minute: "2-digit" }).format(
+            hourStart(now) - (23 - index) * HOUR_MS,
+        );
     }
 
+    /** The title, or none when it is set to spaces. Never set, it is the card's own. */
+    private titleText(): string {
+        return (this.config?.title ?? this.text("common.title")).trim();
+    }
+
+    /**
+     * The header: the icon and the title with the draw now at the right, and how many are in use under it. With neither a
+     * title nor an icon the row stays for the draw now.
+     */
     private header(all: Consumer[], house: number | null): TemplateResult {
         const config = this.config!;
         const total = totalPower(all);
         const active = all.filter((c) => c.power !== null && c.power >= idleBelow(config)).length;
-        const parts = [this.format(this.text("common.active"), { count: active })];
+        // With nothing drawing the line would only say so, which the idle ones' fold or the reading already does.
+        const parts = active ? [this.format(this.text("common.active"), { count: active })] : [];
         if (house !== null && house > 0) {
             parts.push(this.format(this.text("common.home_share"), { home: this.power(house), share: Math.round((total / house) * 100) }));
         }
         const status = parts.join(" · ");
-        return html`${
-                config.title !== ""
-                    ? html`<div class="hd">
-                          <div class="hd-title" title=${config.title ?? this.text("common.title")}>
-                              ${config.title ?? this.text("common.title")}
-                          </div>
-                          <div class="hd-total">${this.powerHtml(total)}</div>
-                      </div>`
-                    : nothing
-            }
-            <div class="hd-sub" title=${status}>${status}</div>`;
+        const title = this.titleText();
+        return html`<div class="look-header">
+                ${
+                    config.icon
+                        ? html`<span class="look-disc" style=${active ? "--look-state: var(--pc-data)" : ""}
+                              ><ha-icon icon=${config.icon}></ha-icon
+                          ></span>`
+                        : nothing
+                }
+                <span class="look-title" title=${title}>${title}</span>
+                <span class="reading">${this.powerHtml(total)}</span>
+            </div>
+            ${status ? html`<div class="look-sub" title=${status}>${status}</div>` : nothing}`;
     }
 
-    /** The consumers' draw hour by hour over the last 24 hours, against the home's total when there is one. */
-    private chart(consumers: Consumer[], now: number): TemplateResult {
+    /** The consumers' draw and the home's over the last 24 hours, and the top of a chart that holds both. */
+    private chartData(consumers: Consumer[], now: number): { sums: number[]; house?: number[]; max: number } {
         const config = this.config!;
         const sums = Array.from({ length: 24 }, () => 0);
         for (const consumer of consumers) {
@@ -500,36 +903,76 @@ export class PowerConsumersCard extends LitElement {
         const house = config.house_total
             ? lastDay(this.hours.get(config.house_total) ?? new Map(), now, watts(this.hass!.states[config.house_total]))
             : undefined;
-        const max = Math.max(1, ...sums, ...(house ?? []));
+        return { sums, house, max: Math.max(1, ...sums, ...(house ?? [])) };
+    }
+
+    /** The chart's popup, its dots where the lines are, which reach `height` of the plot at `top`. */
+    private chartTip(event: PointerEvent, now: number, sums: number[], house: number[] | undefined, top: number, height = 1): void {
+        this.tip(
+            event,
+            (i) => ({
+                heading: this.hourLabel(now, i),
+                rows: [
+                    [this.text("common.chart_consumers"), this.power(sums[i]!), "var(--pc-data)"],
+                    ...(house
+                        ? [[this.text("common.chart_home"), this.power(house[i]!), "var(--pc-home)"] as [string, string, string]]
+                        : []),
+                ],
+            }),
+            (i) => [sums[i]!, ...(house ? [house[i]!] : [])].map((v) => `${(1 - (v / top) * height) * 100}%`),
+        );
+    }
+
+    /**
+     * The consumers' draw hour by hour over the last 24 hours, against the home's total when there is one: the scale's
+     * numbers on plates at its left, the legend at its top right while it fits, and the hours under it.
+     */
+    private chart(consumers: Consumer[], now: number): TemplateResult {
+        const config = this.config!;
+        const { sums, house, max } = this.chartData(consumers, now);
+        const rows = config.chart_rows ?? 1;
+        const plotPx = rows * ROW_STEP_PX - GAP_PX - AXIS_PX;
+        const step = niceStep(max);
+        // Room above the highest value for the legend's plate, a sixth of the plot at least.
+        const top = Math.ceil((max * 1.2) / step) * step;
+        const lines = Array.from({ length: Math.floor(top / step) - 1 }, (_, i) => (i + 1) * step);
+        const every = Math.max(1, Math.ceil(SCALE_ROOM_PX / (plotPx * (step / top))));
+        const numbered = lines.filter((value, i) => (lines.length - 1 - i) % every === 0 && (1 - value / top) * plotPx >= 8);
         const points = (values: number[]) =>
-            values.map((v, i) => `${((i / 23) * 100).toFixed(2)},${(40 - (v / max) * 38).toFixed(2)}`).join(" ");
+            values.map((v, i) => `${((i / 23) * 100).toFixed(2)},${(100 - (v / top) * 100).toFixed(2)}`).join(" ");
         const hourNow = new Date(now).getHours();
         const label = (back: number) => String((hourNow - back + 24) % 24).padStart(2, "0");
         return html`<div class="chart">
-            <div class="legend">
-                <span><i class="mine"></i>${this.text("common.chart_consumers")}</span>
-                ${house ? html`<span><i class="home"></i>${this.text("common.chart_home")}</span>` : nothing}
-            </div>
-            <svg
-                viewBox="0 0 100 40"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                @pointermove=${(event: PointerEvent) =>
-                    this.tip(
-                        event,
-                        (i) => [
-                            this.hourLabel(now, i),
-                            `${this.text("common.chart_consumers")} ${this.power(sums[i]!)}`,
-                            ...(house ? [`${this.text("common.chart_home")} ${this.power(house[i]!)}`] : []),
-                        ],
-                        (i) => [sums[i]!, ...(house ? [house[i]!] : [])].map((v) => `${((40 - (v / max) * 38) / 40) * 100}%`),
+            <div class="look-plot" style="height: calc(${plotPx}px + var(--pc-spare, 0px))">
+                <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    @pointermove=${(event: PointerEvent) => this.chartTip(event, now, sums, house, top)}
+                    @pointerdown=${(event: PointerEvent) => this.chartTip(event, now, sums, house, top)}
+                    @pointerleave=${this.hideTip}
+                >
+                    ${chartGrid(
+                        100,
+                        100,
+                        lines.map((value) => 1 - value / top),
                     )}
-                @pointerleave=${this.hideTip}
-            >
-                ${chartGrid(100, 40, [0.25, 0.5, 0.75])}
-                ${house ? svg`<polyline class="home" points="0,40 ${points(house)} 100,40" />` : nothing}
-                <polyline class="mine" points="0,40 ${points(sums)} 100,40" />
-            </svg>
+                    ${house ? svg`<polyline class="home" points="0,100 ${points(house)} 100,100" />` : nothing}
+                    <polyline class="mine" points="0,100 ${points(sums)} 100,100" />
+                </svg>
+                ${numbered.map(
+                    (value, i) =>
+                        html`<span
+                            class="look-plate scale ${i === numbered.length - 1 ? "top" : ""}"
+                            style="bottom: ${(100 * value) / top}%"
+                            >${this.scaleValue(value)}</span
+                        >`,
+                )}
+                <span class="look-plate look-legend ${this.legendFits ? "" : "hidden"}">
+                    <span class="key"><i class="swatch" style="background: var(--pc-data)"></i>${this.text("common.chart_consumers")}</span>
+                    ${house ? html`<span class="key"><i class="swatch" style="background: var(--pc-home)"></i>${this.text("common.chart_home")}</span>` : nothing}
+                </span>
+            </div>
             <div class="axis">
                 <span>${label(23)}</span><span>${label(17)}</span><span>${label(11)}</span><span>${label(5)}</span><span>${label(0)}</span>
             </div>
@@ -543,14 +986,18 @@ export class PowerConsumersCard extends LitElement {
         groups.sort((a, b) => totalPower(b.consumers) - totalPower(a.consumers));
         const pick = (area?: string) => (this.room = this.room === area ? undefined : area);
         if (mode === "pills") {
-            return html`<div class="rooms pills side-scroll">
-                <button class=${this.room ? "" : "on"} @click=${() => (this.room = undefined)}>
-                    ${this.text("common.all")}<b>${this.power(totalPower(all))}</b>
+            return html`<div class="rooms look-pills look-side-scroll" role="group">
+                <button class="look-pill ${this.room ? "" : "on"}" aria-pressed=${!this.room} @click=${() => (this.room = undefined)}>
+                    ${this.text("common.all")}<span class="pill-value">${this.power(totalPower(all))}</span>
                 </button>
                 ${groups.map(
                     (g) =>
-                        html`<button class=${this.room === g.area ? "on" : ""} @click=${() => pick(g.area)}>
-                            ${g.name}<b>${this.power(totalPower(g.consumers))}</b>
+                        html`<button
+                            class="look-pill ${this.room === g.area ? "on" : ""}"
+                            aria-pressed=${this.room === g.area}
+                            @click=${() => pick(g.area)}
+                        >
+                            ${g.name}<span class="pill-value">${this.power(totalPower(g.consumers))}</span>
                         </button>`,
                 )}
             </div>`;
@@ -558,59 +1005,62 @@ export class PowerConsumersCard extends LitElement {
         return html`<div class="rooms tiles">
             ${groups.map((g) => {
                 const drawing = [...g.consumers].filter((c) => (c.power ?? 0) >= 1).sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
-                return html`<button class="tile ${this.room === g.area ? "on" : ""}" @click=${() => pick(g.area)}>
+                return html`<button
+                    class="tile ${this.room === g.area ? "on" : ""}"
+                    aria-pressed=${this.room === g.area}
+                    @click=${() => pick(g.area)}
+                >
                     <span class="tile-name"><span title=${g.name ?? ""}>${g.name}</span><span>${g.consumers.length}</span></span>
                     <span class="tile-power">${this.powerHtml(totalPower(g.consumers))}</span>
                     <span class="stack"
-                        >${drawing.map((c, i) => html`<i style="flex: ${c.power}; background: var(--pc-color-${i % 6})"></i>`)}</span
+                        >${drawing.map((c, i) => html`<i style="flex: ${c.power}; background: var(--pc-color-${i % 4})"></i>`)}</span
                     >
                 </button>`;
             })}
         </div>`;
     }
 
-    /** The rows: those shown, and the rest in a fold that slides open under them, behind the line that opens it. */
+    /** The rows: those shown, and the rest in a panel under them that folds open. */
     private list(consumers: Consumer[], now: number): TemplateResult {
         const config = this.config!;
-        if (!consumers.length) {
-            return html`<div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>`;
-        }
+        if (!consumers.length) return html`<div class="empty">${this.text("common.no_consumers")}</div>`;
         const ordered = sorted(consumers, config);
         const { shown, rest } = split(ordered, config);
         const scale = Math.max(100, ...everyone(ordered).map((c) => c.power ?? 0));
         const withNested = (c: Consumer) => html`${this.row(c, scale, now)}${c.children?.length ? this.nested(c, scale, now) : nothing}`;
         const grouped = config.group_by_area && !this.room;
-        const rows = (list: Consumer[]) =>
+        // An area's panel shows the whole area's draw, as its tile does, its idle consumers folded away included.
+        const areaTotals = new Map(byArea(ordered).map((g) => [g.area, totalPower(g.consumers)]));
+        const rows = (list: Consumer[], inFold = false) =>
             grouped
                 ? byArea(list).map(
                       (g) =>
-                          html`<div class="group">
-                                  <span>${g.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g.consumers))}</span>
+                          html`<div class="panel ${inFold ? "plain" : ""}">
+                              <div class="panel-name">
+                                  <span>${g.name ?? this.text("common.no_area")}</span
+                                  ><span class="panel-value">${this.power(areaTotals.get(g.area) ?? 0)}</span>
                               </div>
-                              ${repeat(g.consumers, (c) => c.entity, withNested)}`,
+                              ${repeat(g.consumers, (c) => c.entity, withNested)}
+                          </div>`,
                   )
                 : repeat(list, (c) => c.entity, withNested);
-        if (!rest.length) return html`<div class="list-in">${rows(shown)}</div>`;
+        if (!rest.length) return html`<div class="rows">${rows(shown)}</div>`;
         const fold = config.show === "fold";
-        const label = this.open
-            ? this.text("common.show_less")
-            : fold
-              ? this.format(this.text("common.idle_count"), { count: rest.length })
-              : this.format(this.text("common.show_all"), { count: ordered.length });
-        return html`<div class="list-in">
-                ${rows(shown)}
-                <div class="fold ${this.open ? "open" : ""}" ?inert=${!this.open}>
-                    <div class="fold-in">${rows(rest)}</div>
+        const label = fold
+            ? this.format(this.text("common.idle_count"), { count: rest.length })
+            : this.text(this.open ? "common.show_less" : "common.show_all").replace("{count}", String(ordered.length));
+        return html`<div class="rows">${rows(shown)}</div>
+            <div class="panel fold ${this.open ? "open" : ""}">
+                <div class="fold-head">
+                    <button class="cover" aria-expanded=${this.open} aria-label=${label} @click=${this.toggleRest}></button>
+                    <span class="fold-label">${label}</span>
+                    ${fold ? html`<span class="fold-total">${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest)) })}</span>` : nothing}
+                    <span class="chev-end"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
                 </div>
-            </div>
-            <button class="rest ${fold ? "idle-line" : ""}" aria-expanded=${this.open} @click=${this.toggleRest}>
-                <span class="rest-label"><ha-icon class="chev ${this.open ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>${label}</span>
-                ${
-                    fold && !this.open
-                        ? html`<span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest)) })}</span>`
-                        : nothing
-                }
-            </button>`;
+                <div class="fold-body ${this.open ? "open" : ""}" ?inert=${!this.open}>
+                    <div class="fold-in">${rows(rest, true)}</div>
+                </div>
+            </div>`;
     }
 
     private readonly toggleRest = (): void => {
@@ -623,7 +1073,7 @@ export class PowerConsumersCard extends LitElement {
     /** A slide's end lets the card's rows stop following it. */
     private readonly slid = (event: TransitionEvent): void => {
         const target = event.target as HTMLElement;
-        if (event.propertyName !== "grid-template-rows" || !target.classList?.contains("fold")) return;
+        if (event.propertyName !== "grid-template-rows" || !target.classList?.contains("fold-body")) return;
         window.clearTimeout(this.slideTimer);
         this.sliding = false;
     };
@@ -666,19 +1116,23 @@ export class PowerConsumersCard extends LitElement {
         // On by its switch, or without one that answers by its draw, as the card counts a consumer in use.
         const on = switchKnown ? switchState!.state === "on" : power !== null && power >= idleBelow(config);
         const iconState = switchState ?? this.hass!.states[consumer.entity];
+        const graphTip = (cells: boolean, max: number) => (event: PointerEvent) => {
+            if (event.pointerType === "touch" && event.type === "pointerdown") this.graphTouched = true;
+            this.dayTip(event, day, now, max, cells);
+        };
+        const softMax = Math.max(1, consumer.chartMax ?? config.chart_max ?? 0, ...day);
         const graph =
             config.row_style === "blocks"
                 ? html`<span
                       class="blocks"
-                      @pointermove=${(event: PointerEvent) => this.dayTip(event, day, now, 0, true)}
+                      @pointermove=${graphTip(true, 0)}
+                      @pointerdown=${graphTip(true, 0)}
                       @pointerleave=${this.hideTip}
                       >${day.map((v) => html`<i style="background: ${this.heat(v)}"></i>`)}</span
                   >`
-                : html`${this.spark(day, now, consumer.chartMax ?? config.chart_max)}<span class="bar"
-                          ><i style="width: ${width}%"></i
-                      ></span>`;
+                : html`${this.spark(day, softMax, graphTip(false, softMax))}<span class="bar"><i style="width: ${width}%"></i></span>`;
         const icon = html`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
-        // With toggles, the round icon is the consumer's power button, coloured by whether it is on, and faded where it
+        // With toggles, the round icon is the consumer's power button, coloured by whether it is on, and plain where it
         // can't be turned.
         const button = config.toggles
             ? html`<button
@@ -692,20 +1146,71 @@ export class PowerConsumersCard extends LitElement {
                   ${icon}
               </button>`
             : html`<span class="icon">${icon}</span>`;
-        return html`<div class="row ${kind}">
-            ${button}
-            <button class="main" @click=${() => this.moreInfo(consumer.entity)}>
-                <span class="name" title=${consumer.name}>
-                    ${consumer.name}${
-                        consumer.areaName && this.showAreas ? html`<small>${consumer.areaName}</small>` : nothing
-                    }${power === null ? html`<span class="badge err">${this.text("common.unavailable")}</span>` : nothing}
-                </span>
-                <span class="power">${power === null ? "–" : this.powerHtml(power)}</span>
-                <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
-                <span class="energy">${this.energy(energy)}</span>
-            </button>
-            ${this.cycle(consumer)}
+        const main = html`<span class="name" title=${consumer.name}>
+                <span class="name-text">${consumer.name}</span>${
+                    consumer.areaName && this.showAreas ? html`<small>${consumer.areaName}</small>` : nothing
+                }${power === null ? html`<span class="badge err">${this.text("common.unavailable")}</span>` : nothing}
+            </span>
+            <span class="power">${power === null ? "–" : this.powerHtml(power)}</span>
+            <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
+            <span class="energy">${this.energy(energy)}</span>`;
+        return html`<div class="row ${kind}">${button}${this.tappable(consumer.entity, main)}</div>
+            ${this.cycle(consumer)}`;
+    }
+
+    /** A row's texts and graph, which take tap, hold and double tap for its consumer, or the same with no tap. */
+    private tappable(entity: string, content: TemplateResult): TemplateResult {
+        if (!isTappable(this.config!)) return html`<div class="main">${content}</div>`;
+        const gestures = this.gesturesFor(entity);
+        return html`<div
+            class="main tap"
+            role="button"
+            tabindex="0"
+            @pointerdown=${(event: PointerEvent) => gestures.pointerDown(event)}
+            @pointerup=${() => gestures.pointerUp()}
+            @pointercancel=${() => {
+                // A touch on the graph that became a scroll ends here, with no click to clear the mark.
+                this.graphTouched = false;
+                gestures.pointerUp();
+            }}
+            @pointerleave=${() => gestures.pointerUp()}
+            @click=${() => {
+                // A touch on the graph showed its popup instead.
+                if (this.graphTouched) {
+                    this.graphTouched = false;
+                    gestures.pointerUp();
+                    return;
+                }
+                gestures.click();
+            }}
+            @keydown=${(event: KeyboardEvent) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), gestures.click())}
+        >
+            ${content}
         </div>`;
+    }
+
+    private gesturesFor(entity: string): GestureDetector {
+        let detector = this.gestures.get(entity);
+        if (!detector) {
+            detector = new GestureDetector(
+                () => this.config,
+                (gesture) => this.act(entity, gesture),
+            );
+            this.gestures.set(entity, detector);
+        }
+        return detector;
+    }
+
+    /** Home Assistant's own handler does what the configuration says, more-info by default. */
+    private act(entity: string, gesture: Gesture): void {
+        const { tap_action, hold_action, double_tap_action } = this.config ?? {};
+        this.dispatchEvent(
+            new CustomEvent("hass-action", {
+                detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
+                bubbles: true,
+                composed: true,
+            }),
+        );
     }
 
     /**
@@ -769,15 +1274,17 @@ export class PowerConsumersCard extends LitElement {
         if (!items.length) return html`<div class="note">${this.text("extras.devices_none")}</div>`;
         return html`${items.map(({ consumer, state }) => {
             const running = state.state === "on";
-            return html`<button class="device ${running ? "running" : ""}" @click=${() => this.moreInfo(consumer.running!)}>
-                <span class="icon"><ha-icon icon=${running ? "mdi:play-circle" : "mdi:stop-circle-outline"}></ha-icon></span>
-                <span class="device-text">
-                    <b>${consumer.name}</b>
-                    <span
-                        >${this.format(this.text(running ? "extras.running_since" : "extras.idle_since"), { time: this.since(state.last_changed) })}</span
-                    >
+            return html`<button class="kv device ${running ? "running" : ""}" @click=${() => this.moreInfo(consumer.running!)}>
+                <span class="kv-name">
+                    <span class="icon small"><ha-icon icon=${running ? "mdi:play-circle" : "mdi:stop-circle-outline"}></ha-icon></span>
+                    <span class="device-text">
+                        <b>${consumer.name}</b>
+                        <span
+                            >${this.format(this.text(running ? "extras.running_since" : "extras.idle_since"), { time: this.since(state.last_changed) })}</span
+                        >
+                    </span>
                 </span>
-                ${consumer.power !== null ? html`<span class="power">${this.powerHtml(consumer.power)}</span>` : nothing}
+                ${consumer.power !== null ? html`<span class="value">${this.powerHtml(consumer.power)}</span>` : nothing}
             </button>`;
         })}`;
     }
@@ -795,7 +1302,14 @@ export class PowerConsumersCard extends LitElement {
                 <b>${this.powerHtml(total)}</b>
                 <span>${this.format(this.text("extras.baseline_year"), { energy: this.energy((total * 8760) / 1000) })}</span>
             </div>
-            ${items.slice(0, 5).map((item) => html`<div class="kv"><span>${item.consumer.name}</span><span>${this.power(item.watts)}</span></div>`)}`;
+            ${items
+                .slice(0, 5)
+                .map(
+                    (item) =>
+                        html`<div class="kv">
+                            <span class="kv-name">${item.consumer.name}</span><span class="value">${this.power(item.watts)}</span>
+                        </div>`,
+                )}`;
     }
 
     /** The consumers' energy over the last 24 hours as a share of the home's, the largest by name. */
@@ -816,11 +1330,11 @@ export class PowerConsumersCard extends LitElement {
             </div>
             <div class="share">
                 ${top.map((item, i) => html`<i style="width: ${(item.energy / home) * 100}%; background: var(--pc-color-${i})"></i>`)}
-                <i style="width: ${(others / home) * 100}%; background: var(--pc-color-5)"></i>
+                <i style="width: ${(others / home) * 100}%; background: var(--pc-color-rest)"></i>
             </div>
-            <div class="legend">
+            <div class="share-legend">
                 ${top.map((item, i) => html`<span><i style="background: var(--pc-color-${i})"></i>${item.consumer.name}</span>`)}
-                <span><i style="background: var(--pc-color-5)"></i>${this.text("extras.others")}</span>
+                <span><i style="background: var(--pc-color-rest)"></i>${this.text("extras.others")}</span>
             </div>`;
     }
 
@@ -837,7 +1351,7 @@ export class PowerConsumersCard extends LitElement {
                     items.push(
                         html`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
                             <span class="kv-name"><ha-icon class="err" icon="mdi:alert-circle"></ha-icon>${consumer.name}</span
-                            ><span class="err">${this.text("common.unavailable")}</span>
+                            ><span class="value err">${this.text("common.unavailable")}</span>
                         </button>`,
                     );
                 }
@@ -853,7 +1367,7 @@ export class PowerConsumersCard extends LitElement {
                     <span class="kv-name"
                         ><ha-icon class="warn" icon=${up ? "mdi:trending-up" : "mdi:trending-down"}></ha-icon>${consumer.name}</span
                     >
-                    <span
+                    <span class="value"
                         >${this.format(this.text(up ? "extras.more_than_usual" : "extras.less_than_usual"), { percent: Math.round(Math.abs(ratio - 1) * 100) })}</span
                     >
                 </button>`,
@@ -862,16 +1376,16 @@ export class PowerConsumersCard extends LitElement {
         return items.length ? html`${items}` : html`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
     }
 
-    /** The line of the last 24 hours, its top at the most drawn or at the consumer's soft maximum, whichever is higher. */
-    private spark(values: number[], now: number, softMax = 0): TemplateResult {
-        const max = Math.max(1, softMax, ...values);
+    /** The line of the last 24 hours, its top at `max`: the most drawn or the consumer's soft maximum, whichever is higher. */
+    private spark(values: number[], max: number, tip: (event: PointerEvent) => void): TemplateResult {
         const points = values.map((v, i) => `${((i / 23) * 60).toFixed(1)},${(17 - (v / max) * 15).toFixed(1)}`).join(" ");
         return html`<svg
             class="spark"
             viewBox="0 0 60 18"
             preserveAspectRatio="none"
             aria-hidden="true"
-            @pointermove=${(event: PointerEvent) => this.dayTip(event, values, now, max)}
+            @pointermove=${tip}
+            @pointerdown=${tip}
             @pointerleave=${this.hideTip}
         >
             ${chartGrid(60, 18, [0.5])}
@@ -879,12 +1393,12 @@ export class PowerConsumersCard extends LitElement {
         </svg>`;
     }
 
-    /** An hour's colour in the blocks: none for nothing drawn, then the theme's accent, and warm from about 60 W up. */
+    /** An hour's colour in the blocks: none for nothing drawn, then the data's colour, and warm from about 60 W up. */
     private heat(value: number): string {
         if (value < 1) return "var(--pc-block-empty)";
         const t = Math.min(1, Math.log10(value) / Math.log10(1500));
         return t < 0.55
-            ? `color-mix(in srgb, var(--pc-accent) ${Math.round((0.2 + t * 1.2) * 100)}%, transparent)`
+            ? `color-mix(in srgb, var(--pc-data) ${Math.round((0.2 + t * 1.2) * 100)}%, transparent)`
             : `color-mix(in srgb, var(--pc-warm) ${Math.round(Math.min(1, 0.4 + (t - 0.55) * 1.4) * 100)}%, transparent)`;
     }
 
@@ -892,7 +1406,7 @@ export class PowerConsumersCard extends LitElement {
     private dayTip(event: PointerEvent, day: number[], now: number, max: number, cells = false): void {
         this.tip(
             event,
-            (i) => [`${this.hourLabel(now, i)} · ${this.power(day[i]!)}`],
+            (i) => ({ rows: [[this.hourLabel(now, i), this.power(day[i]!)]] }),
             (i) => (cells ? [] : [`${((17 - (day[i]! / max) * 15) / 18) * 100}%`]),
             cells,
         );
@@ -918,22 +1432,21 @@ export class PowerConsumersCard extends LitElement {
         return text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
     }
 
-    private number(value: number, digits: number): string {
-        return new Intl.NumberFormat(this.language(), { maximumFractionDigits: digits }).format(value);
+    private scaleValue(value: number): string {
+        return formatScale(value, this.language());
     }
 
     private power(value: number): string {
-        return value >= 1000 ? `${this.number(value / 1000, 2)} kW` : `${this.number(value, value < 10 ? 1 : 0)} W`;
+        return formatPower(value, this.language());
     }
 
     private powerHtml(value: number): TemplateResult {
-        return value >= 1000
-            ? html`${this.number(value / 1000, 2)}<small class="unit">kW</small>`
-            : html`${this.number(value, value < 10 ? 1 : 0)}<small class="unit">W</small>`;
+        const [number, unit] = powerParts(value, this.language());
+        return html`${number}<small class="unit">${unit}</small>`;
     }
 
     private energy(kwh: number): string {
-        return kwh < 0.1 ? `${this.number(kwh * 1000, 0)} Wh` : `${this.number(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0)} kWh`;
+        return formatEnergy(kwh, this.language());
     }
 
     private since(time: string): string {
@@ -946,54 +1459,73 @@ export class PowerConsumersCard extends LitElement {
 
     static get styles(): CSSResultGroup {
         return [
+            lookHeader,
+            lookScroll,
+            lookPills,
+            lookPlot,
+            lookTip,
+            lookLine,
+            lookDialog,
             fadeStyles,
             sideScrollStyles,
             css`
                 :host {
-                    --pc-accent: var(--primary-color);
+                    /* What is drawn, and what is busy, is in the info colour. The primary colour is for what is chosen. */
+                    --pc-data: var(--info-color, #039be5);
                     --pc-warm: var(--warning-color, #ffa600);
-                    --pc-tile: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
+                    --pc-home: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                    --pc-tint: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                    --pc-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
                     --pc-block-empty: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
-                    /* The charts' faint ground and edge, so a flat line still reads as a chart. */
-                    --pc-chart-bg: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-                    --pc-chart-border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
-                    --pc-color-0: var(--primary-color);
-                    --pc-color-1: var(--info-color, #a58bff);
-                    --pc-color-2: var(--success-color, #43a047);
-                    --pc-color-3: var(--warning-color, #ffa600);
-                    --pc-color-4: var(--error-color, #db4437);
-                    --pc-color-5: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+                    --pc-color-0: var(--pc-data);
+                    --pc-color-1: var(--success-color, #43a047);
+                    --pc-color-2: var(--warning-color, #ffa600);
+                    --pc-color-3: var(--error-color, #db4437);
+                    --pc-color-rest: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
                 }
                 ha-card {
                     position: relative;
                     display: flex;
                     flex-direction: column;
-                    gap: 8px;
-                    padding: 12px 12px 10px;
+                    gap: ${GAP_PX}px;
+                    padding: 16px;
                     box-sizing: border-box;
+                    /* Its own transition: all would animate every change in the card's size. */
                     transition: none;
                     container-type: inline-size;
-                    justify-content: space-between;
                 }
-                ha-card.charted,
-                ha-card.tabbed {
-                    justify-content: flex-start;
+                ha-card.narrow {
+                    padding: 12px;
+                    --look-pad: 12px;
                 }
-                /* Held, the list scrolls with a thin scrollbar, its room kept so the rows don't move when it shows. */
+                ha-card.line {
+                    padding: 0;
+                    overflow: visible;
+                }
                 ha-card.held .list {
                     flex: 1 1 0;
                     min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                    scrollbar-gutter: stable;
                 }
-                ha-card.held .list-body {
-                    padding-right: 6px;
+                .list::-webkit-scrollbar-track {
+                    margin-block: var(--pc-track-start, 0px) var(--pc-track-end, 0px);
+                }
+                /* A line's lit area and its focus ring reach 6 px past its text, so the list reaches as far into the card's
+                   padding, its content where it was. With 12 px of padding it keeps those 6 px before its bar too, where the
+                   look's scroller keeps 4. */
+                ha-card.narrow > .list {
+                    margin-inline-end: calc(-6px - var(--look-bar, 0px));
+                    padding-inline-end: 6px;
+                }
+                .list {
+                    min-height: 0;
+                    margin-top: var(--pc-lead, 0px);
+                    margin-inline-start: -6px;
+                    padding-inline-start: 6px;
                 }
                 .list-body {
                     display: flex;
                     flex-direction: column;
-                    gap: 8px;
+                    gap: calc(${GAP_PX}px + var(--pc-loose, 0px));
                 }
                 button {
                     font: inherit;
@@ -1006,62 +1538,55 @@ export class PowerConsumersCard extends LitElement {
                 }
                 small {
                     color: var(--secondary-text-color);
-                    font-weight: 500;
+                    font-weight: 400;
                 }
                 small.unit {
-                    margin-left: 2px;
+                    margin-inline-start: 2px;
                 }
-                .hd {
-                    display: flex;
-                    align-items: baseline;
-                    gap: 8px;
-                    min-width: 0;
+
+                /* The header's reading: the draw now. */
+                .reading {
+                    flex: none;
+                    font-size: 24px;
+                    line-height: 30px;
+                    font-weight: 500;
+                    white-space: nowrap;
                 }
-                .hd-title {
-                    flex: 1;
-                    font-size: 16px;
-                    font-weight: 600;
+                .reading small {
+                    font-size: 13px;
+                }
+                .look-sub {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
-                .hd-total {
-                    font-size: 20px;
-                    font-weight: 700;
-                    white-space: nowrap;
-                }
-                .hd-total small {
-                    font-size: 12px;
-                    margin-left: 2px;
-                }
-                .hd-sub {
-                    margin-top: -6px;
-                    font-size: 12px;
-                    color: var(--secondary-text-color);
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .tip {
-                    position: absolute;
-                    z-index: 2;
+
+                /* The popup and the hovered hour's line down the chart, with a dot on each of the chart's lines. */
+                .look-tip {
                     transform: translate(-50%, -100%);
-                    pointer-events: none;
-                    white-space: nowrap;
-                    padding: 4px 8px;
-                    border-radius: 6px;
-                    font-size: 12px;
-                    line-height: 1.4;
-                    background: var(--card-background-color, #fff);
-                    color: var(--primary-text-color);
-                    border: var(--pc-chart-border);
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
                 }
-                .tip[hidden],
+                .tip-heading {
+                    font-weight: 600;
+                }
+                .tip-line {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .tip-name {
+                    flex: 1;
+                    margin-inline-end: 10px;
+                }
+                .swatch {
+                    display: inline-block;
+                    flex: none;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 2px;
+                }
                 .marker[hidden] {
                     display: none;
                 }
-                /* The hovered hour's line down the chart and the dot on each of the chart's lines. */
                 .marker {
                     position: absolute;
                     z-index: 1;
@@ -1081,117 +1606,95 @@ export class PowerConsumersCard extends LitElement {
                     height: 7px;
                     margin-top: -3.5px;
                     border-radius: 50%;
-                    background: var(--pc-accent);
+                    background: var(--pc-data);
                     box-shadow: 0 0 0 2px var(--card-background-color, #fff);
                 }
                 .marker b.second {
                     background: var(--secondary-text-color);
                 }
-                .chart svg {
-                    display: block;
-                    box-sizing: border-box;
-                    background: var(--pc-chart-bg);
-                    border: var(--pc-chart-border);
-                    border-radius: 6px;
+
+                /* The chart. */
+                .chart .look-plot svg {
+                    position: absolute;
+                    inset: 0;
                     width: 100%;
-                    height: calc(${CHART_PX - 28}px + var(--pc-spare, 0px));
+                    height: 100%;
                 }
-                /* A faint grid behind the lines, in the 24 hours' chart and each row's. */
                 svg .grid {
                     stroke: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     stroke-width: 1;
                     vector-effect: non-scaling-stroke;
                 }
-                .chart polyline.mine {
-                    fill: color-mix(in srgb, var(--pc-accent) 25%, transparent);
-                    stroke: var(--pc-accent);
+                polyline.mine {
+                    fill: color-mix(in srgb, var(--pc-data) 25%, transparent);
+                    stroke: var(--pc-data);
                     stroke-width: 1.5;
                     vector-effect: non-scaling-stroke;
                 }
-                .chart polyline.home {
+                polyline.home {
                     fill: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
-                    stroke: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                    stroke: var(--pc-home);
                     stroke-width: 1;
                     vector-effect: non-scaling-stroke;
                 }
-                .legend {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 4px 12px;
-                    font-size: 11px;
-                    color: var(--secondary-text-color);
+                .scale {
+                    left: ${PLATE_GAP_PX}px;
+                    transform: translateY(50%);
+                    font-variant-numeric: tabular-nums;
                 }
-                .legend i {
-                    display: inline-block;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 2px;
-                    margin-right: 5px;
+                .look-legend {
+                    top: ${PLATE_GAP_PX}px;
+                    right: ${PLATE_GAP_PX}px;
                 }
-                .legend i.mine {
-                    background: var(--pc-accent);
+                /* Measured while hidden, so it comes back once it fits. */
+                .look-legend.hidden {
+                    visibility: hidden;
                 }
-                .legend i.home {
-                    background: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                .key {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
                 }
                 .axis {
                     display: flex;
                     justify-content: space-between;
-                    font-size: 10px;
+                    height: ${AXIS_PX}px;
+                    font-size: 10.5px;
+                    line-height: ${AXIS_PX}px;
                     color: var(--secondary-text-color);
-                    margin-top: 2px;
                 }
-                .chart .legend {
-                    margin-bottom: 4px;
-                }
-                .pills {
-                    gap: 6px;
-                }
-                .pills button {
-                    flex: none;
-                    font-size: 12px;
-                    padding: 4px 10px;
-                    border-radius: 999px;
-                    background: var(--pc-tile);
+
+                /* The rooms. A pill carries its room's draw after its name. */
+                .pill-value {
+                    margin-inline-start: 5px;
                     color: var(--secondary-text-color);
-                    white-space: nowrap;
                 }
-                .pills button b {
-                    color: var(--primary-text-color);
-                    margin-left: 4px;
-                }
-                .pills button.on,
-                .pills button.on b {
-                    color: var(--pc-accent);
-                    background: color-mix(in srgb, var(--pc-accent) 18%, transparent);
-                }
-                .pills button.on b {
-                    background: none;
+                .look-pill.on .pill-value {
+                    color: inherit;
                 }
                 .tiles {
                     display: grid;
                     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-                    gap: 6px;
+                    gap: 8px;
                 }
                 .tile {
                     display: flex;
                     flex-direction: column;
-                    gap: 2px;
                     padding: 8px 10px;
                     border-radius: 12px;
-                    background: var(--pc-tile);
+                    background: var(--pc-tint);
                     border: 1px solid transparent;
                 }
                 .tile.on {
-                    border-color: var(--pc-accent);
+                    border-color: var(--primary-color);
                 }
                 .tile-name {
                     display: flex;
                     justify-content: space-between;
                     gap: 6px;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
-                    font-weight: 600;
                 }
                 .tile-name span:first-child {
                     overflow: hidden;
@@ -1199,121 +1702,203 @@ export class PowerConsumersCard extends LitElement {
                     white-space: nowrap;
                 }
                 .tile-power {
-                    font-size: 17px;
-                    font-weight: 700;
+                    font-size: 24px;
+                    line-height: 30px;
                 }
                 .tile-power small {
-                    font-size: 11px;
+                    font-size: 13px;
                 }
                 .stack,
                 .share {
                     display: flex;
-                    height: 5px;
+                    height: 4px;
                     gap: 1px;
-                    border-radius: 3px;
+                    margin-top: 4px;
+                    border-radius: 2px;
                     overflow: hidden;
-                    background: rgba(0, 0, 0, 0.2);
+                    background: var(--pc-track);
                 }
                 .stack i,
                 .share i {
                     display: block;
                     height: 100%;
+                    transition:
+                        flex-grow 0.6s ease-out,
+                        width 0.6s ease-out,
+                        background-color 0.6s ease-out;
                 }
                 .share {
                     height: 10px;
                     margin: 6px 0 4px;
+                    border-radius: 3px;
                 }
-                /* The divider is drawn inside the row, as a row that scrolls sideways clips what hangs below it. */
+
+                /* The tabs. The divider is drawn inside the row, as a row that scrolls sideways clips what hangs below it. */
                 .tabs {
                     gap: 4px;
                     box-shadow: inset 0 -1px var(--divider-color);
                 }
                 /* The tabs share the width when they fit, and keep to their text and scroll when they don't. */
-                .tabs.side-scroll > button {
+                .tabs.look-side-scroll > button {
                     flex: 1 0 auto;
                 }
                 .tabs button {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: ${TAB_ICON_GAP_PX}px;
                     font-size: 13px;
-                    padding: 6px 10px;
+                    line-height: 20px;
+                    padding: 6px ${TAB_PAD_PX / 2}px;
                     color: var(--secondary-text-color);
                     border-bottom: 2px solid transparent;
                 }
+                .tabs ha-icon {
+                    --mdc-icon-size: ${TAB_ICON_PX}px;
+                    display: flex;
+                    flex: none;
+                }
+                /* Hidden, the name keeps its width to be measured by. The button's label names the tab. */
+                .tabs.show-icons .tab-name {
+                    position: absolute;
+                    visibility: hidden;
+                    pointer-events: none;
+                }
+                .tabs.show-icons button {
+                    position: relative;
+                }
                 .tabs button.on {
-                    color: var(--pc-accent);
-                    border-color: var(--pc-accent);
-                    font-weight: 600;
+                    color: var(--primary-color);
+                    border-color: var(--primary-color);
+                    font-weight: 500;
                 }
-                .group {
-                    display: flex;
-                    justify-content: space-between;
-                    font-size: 11px;
-                    font-weight: 700;
-                    letter-spacing: 0.06em;
-                    text-transform: uppercase;
-                    color: var(--secondary-text-color);
-                    margin: 8px 2px 2px;
+
+                /* A named group is a panel, its rows under its name with a rule between them. */
+                .panel {
+                    border-radius: 10px;
+                    background: var(--pc-tint);
+                    padding: 8px 8px 2px;
                 }
-                .group:first-child {
-                    margin-top: 0;
+                .panel + .panel {
+                    margin-top: 10px;
                 }
-                /* The consumers measured inside another, set in under it. */
-                .nested {
-                    margin-left: 22px;
-                    padding-left: 8px;
-                    border-left: 1px solid var(--divider-color);
+                .panel.plain {
+                    background: none;
+                    padding: 0;
                 }
-                .row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    gap: 0 10px;
-                    padding-left: 2px;
-                }
-                /* A WashData appliance's cycle, under the row's texts, past its icon. */
-                /* It ends where the bar and the line do, short of the column of watts and energy, at least 5.2em of the 12 px energy wide, its 10 px gap and the row's 2 px padding. */
-                .cycle {
-                    flex: 1 0 100%;
-                    box-sizing: border-box;
-                    margin: 0 calc(5.2 * 12px + 12px) 6px 42px;
-                    max-width: calc(100% - 42px - 5.2 * 12px - 12px);
-                    padding: 6px 8px;
-                    border-radius: 8px;
-                    background: color-mix(in srgb, var(--pc-accent) 8%, transparent);
-                    display: flex;
-                    flex-direction: column;
-                    gap: 2px;
-                    font-size: 12px;
-                }
-                .cycle-top,
-                .cycle-sub {
+                .panel-name {
                     display: flex;
                     justify-content: space-between;
                     gap: 8px;
-                }
-                .cycle-top {
+                    padding-bottom: 6px;
+                    font-size: 14px;
+                    line-height: 20px;
                     font-weight: 600;
                 }
-                .cycle-left {
-                    color: var(--pc-accent);
-                    white-space: nowrap;
-                }
-                .cycle-sub {
+                .panel-value {
+                    font-weight: 400;
+                    font-size: 13px;
                     color: var(--secondary-text-color);
                 }
-                .cycle-bar {
-                    display: block;
-                    height: 4px;
-                    margin-top: 3px;
-                    border-radius: 2px;
-                    background: var(--pc-tile);
+                .panel .row + .row,
+                .panel .kv + .kv,
+                .panel .nested + .row {
+                    box-shadow: inset 0 1px var(--divider-color);
+                }
+                .extras {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+
+                /* The rest in a panel that folds open under the rows, behind a head as wide as it. */
+                .fold {
+                    padding: 0 8px;
+                }
+                .fold-head {
+                    position: relative;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    padding: 8px 0;
+                    font-size: 13px;
+                    line-height: 20px;
+                    color: var(--secondary-text-color);
+                }
+                .fold-head > :not(.cover) {
+                    pointer-events: none;
+                }
+                .cover {
+                    position: absolute;
+                    inset: 0 -8px;
+                    border-radius: 10px;
+                }
+                .fold-label {
+                    flex: 1;
+                    min-width: 0;
                     overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
                 }
-                .cycle-bar i {
-                    display: block;
-                    height: 100%;
-                    background: var(--pc-accent);
+                /* The arrow is narrower than its icon, so it stands in a box that clips: shut it ends 2 px short of the row's end. */
+                .chev-end {
+                    flex: none;
+                    width: 15px;
+                    display: flex;
+                    justify-content: flex-end;
+                    overflow: hidden;
+                    --mdc-icon-size: 20px;
                 }
-                .row .main {
+                .chev-end ha-icon {
+                    display: flex;
+                    transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .fold.open .chev-end ha-icon {
+                    transform: rotate(90deg);
+                }
+                .fold-body {
+                    display: grid;
+                    grid-template-rows: 0fr;
+                    min-width: 0;
+                    transition: grid-template-rows var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .fold-body.open {
+                    grid-template-rows: 1fr;
+                }
+                /* Clipped for the slide, it reaches as far as its rows' lit areas and focus rings, its rows where they were. */
+                .fold-in {
+                    min-height: 0;
+                    overflow: hidden;
+                    margin-inline: -6px;
+                    padding-inline: 6px;
+                }
+                .fold-body.open .fold-in {
+                    padding-bottom: 2px;
+                }
+                /* The rows the card fills change along with a slide, not on ha-card's own timing. */
+                ha-card.look-sliding,
+                .look-sliding :is(.main, .kv, .list-body, .list) {
+                    transition:
+                        min-height var(--ha-animation-duration-normal, 250ms) ease,
+                        padding var(--ha-animation-duration-normal, 250ms) ease,
+                        gap var(--ha-animation-duration-normal, 250ms) ease,
+                        margin-top var(--ha-animation-duration-normal, 250ms) ease;
+                }
+
+                /* The consumers measured inside another, set in under it. */
+                .nested {
+                    margin-inline-start: 16px;
+                    padding-inline-start: 15px;
+                    border-inline-start: 1px solid var(--divider-color);
+                }
+                .row {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                /* A row's texts and graph, which take the tap, lit inside 2 px of the row and 4 px past its texts. */
+                .main {
+                    position: relative;
                     flex: 1;
                     min-width: 0;
                     display: grid;
@@ -1321,8 +1906,17 @@ export class PowerConsumersCard extends LitElement {
                     grid-template-areas: "name power" "graph energy";
                     gap: 2px 10px;
                     align-items: center;
-                    padding: 6px 2px 6px 0;
-                    border-radius: 10px;
+                    padding: calc(5px + var(--pc-stretch, 0px)) 0;
+                }
+                .main::after {
+                    content: "";
+                    position: absolute;
+                    inset: 2px -4px;
+                    border-radius: 8px;
+                    pointer-events: none;
+                }
+                .main.tap {
+                    cursor: pointer;
                 }
                 .icon {
                     flex: none;
@@ -1330,78 +1924,91 @@ export class PowerConsumersCard extends LitElement {
                     width: 32px;
                     height: 32px;
                     border-radius: 50%;
-                    display: grid;
-                    place-items: center;
-                    background: var(--pc-tile);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     color: var(--state-icon-color);
                     --mdc-icon-size: 18px;
                     /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
                     line-height: 0;
                 }
+                .icon.small {
+                    width: 28px;
+                    height: 28px;
+                    --mdc-icon-size: 16px;
+                }
                 .row.active .icon {
-                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
-                    color: var(--pc-accent);
+                    background: color-mix(in srgb, var(--pc-data) 16%, transparent);
+                    color: var(--pc-data);
                 }
                 .row.hot .icon {
                     background: color-mix(in srgb, var(--pc-warm) 16%, transparent);
                     color: var(--pc-warm);
                 }
                 .row.na .icon {
-                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
-                    color: var(--error-color);
+                    background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
+                    color: var(--error-color, #db4437);
                 }
-                /* The icon as the power button: green while the switch is on, the accent while it is off, faded without one. */
+                /* The icon as the power button: green while the switch is on, plain where it can't be turned. */
                 .row .power-button.on {
-                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
+                    background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent);
                     color: var(--success-color, #43a047);
                 }
-                .row .power-button.off {
-                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
-                    color: var(--pc-accent);
-                }
-                /* One that can't be turned keeps its state in its icon alone, on a plain circle, so a tinted circle means a button. */
                 .row .power-button.fixed {
-                    background: color-mix(in srgb, var(--secondary-text-color) 20%, transparent);
                     cursor: default;
                 }
+                /* The area and a badge go under the name when they don't fit beside it, so the name breaks only between words. */
                 .name {
                     grid-area: name;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    column-gap: 6px;
+                    min-width: 0;
                     font-size: 14px;
-                    font-weight: 600;
-                    overflow-wrap: break-word;
+                    line-height: 20px;
+                    font-weight: 500;
+                }
+                .name-text {
+                    min-width: 0;
+                    overflow-wrap: anywhere;
                 }
                 /* Held to a height, the card keeps its texts to one line, so its height depends on its width alone. */
                 ha-card.held .name {
+                    flex-wrap: nowrap;
+                }
+                ha-card.held .name-text {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
                 .name small {
+                    flex: none;
                     font-size: 12px;
-                    margin-left: 6px;
                 }
                 .badge {
-                    font-size: 11px;
-                    font-weight: 700;
-                    padding: 1px 6px;
+                    flex: none;
+                    font-size: 12px;
+                    line-height: 18px;
+                    font-weight: 400;
+                    padding: 0 8px;
                     border-radius: 999px;
-                    margin-left: 6px;
                 }
                 .badge.err {
-                    color: var(--error-color);
-                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
+                    color: var(--error-color, #db4437);
+                    background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
                 }
                 .power {
                     grid-area: power;
-                    font-size: 15px;
-                    font-weight: 700;
-                    text-align: right;
-                    font-variant-numeric: tabular-nums;
+                    justify-self: end;
+                    font-size: 14px;
+                    line-height: 20px;
+                    font-weight: 600;
                     white-space: nowrap;
                 }
                 .power small {
-                    font-size: 11px;
-                    margin-left: 2px;
+                    font-size: 12px;
                 }
                 .graph {
                     grid-area: graph;
@@ -1412,31 +2019,35 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .energy {
                     grid-area: energy;
+                    justify-self: end;
                     /* As wide as the widest usual figure, so every row's bar and line end at the same place. */
-                    min-width: 5.2em;
+                    min-width: 4.6em;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
-                    text-align: right;
+                    text-align: end;
                     white-space: nowrap;
-                    font-variant-numeric: tabular-nums;
                 }
+                /* The draw now, a progress line of 4 px under the 24 hours' line rather than a meter, as it is second to it. */
                 .bar {
                     flex: 1;
                     height: 4px;
                     border-radius: 2px;
-                    background: var(--pc-tile);
+                    background: var(--pc-track);
                     overflow: hidden;
                 }
                 .bar i {
                     display: block;
                     height: 100%;
                     border-radius: 2px;
-                    background: var(--pc-accent);
+                    background: var(--pc-data);
+                    transition:
+                        width 0.6s ease-out,
+                        background-color 0.6s ease-out;
                 }
                 .row.hot .bar i {
                     background: var(--pc-warm);
                 }
-                /* With a bar, the 24 hours' line takes the graph's whole width and the bar goes under it. */
                 .graph.stacked {
                     flex-direction: column;
                     align-items: stretch;
@@ -1450,16 +2061,16 @@ export class PowerConsumersCard extends LitElement {
                     box-sizing: border-box;
                     width: 100%;
                     height: 18px;
-                    background: var(--pc-chart-bg);
-                    border: var(--pc-chart-border);
+                    background: var(--pc-tint);
+                    border: 1px solid color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
                     border-radius: 4px;
                 }
                 .spark .fill {
-                    fill: color-mix(in srgb, var(--pc-accent) 12%, transparent);
+                    fill: color-mix(in srgb, var(--pc-data) 14%, transparent);
                 }
                 .spark .line {
                     fill: none;
-                    stroke: var(--pc-accent);
+                    stroke: var(--pc-data);
                     stroke-width: 1.4;
                     vector-effect: non-scaling-stroke;
                 }
@@ -1472,111 +2083,103 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .blocks i {
                     border-radius: 2px;
+                    transition: background-color 0.6s ease-out;
                 }
-                .rest {
+
+                /* A WashData appliance's cycle, under the row's texts, past its icon, ending where the bar and the line do. */
+                .cycle {
+                    box-sizing: border-box;
                     display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    padding: 8px 10px;
-                    border-radius: 10px;
-                    font-size: 13px;
-                    line-height: 18px;
-                    color: var(--pc-accent);
+                    flex-direction: column;
+                    gap: 2px;
+                    margin: 0 calc(4.6 * 12px + 10px) 6px 42px;
+                    padding: 6px 8px;
+                    border-radius: 8px;
+                    background: color-mix(in srgb, var(--pc-data) 10%, transparent);
+                    font-size: 12px;
+                    line-height: 16px;
                 }
-                .rest.idle-line {
+                .cycle-top,
+                .cycle-sub {
+                    display: flex;
+                    flex-wrap: wrap;
                     justify-content: space-between;
-                    background: var(--pc-tile);
+                    column-gap: 8px;
+                }
+                .cycle-top {
+                    font-weight: 600;
+                }
+                .cycle-left {
+                    color: var(--pc-data);
+                    font-weight: 500;
+                    white-space: nowrap;
+                }
+                .cycle-sub {
                     color: var(--secondary-text-color);
                 }
-                .rest-label {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 4px;
-                }
-                .chev {
-                    --mdc-icon-size: 18px;
-                    display: flex;
-                    transition: transform var(--ha-animation-duration-normal, 250ms) ease;
-                }
-                .chev.open {
-                    transform: rotate(180deg);
-                }
-                .fold {
-                    display: grid;
-                    grid-template-rows: 0fr;
-                    min-width: 0;
-                    transition: grid-template-rows var(--ha-animation-duration-normal, 250ms) ease;
-                }
-                .fold.open {
-                    grid-template-rows: 1fr;
-                }
-                .fold-in {
-                    min-height: 0;
+                .cycle-bar {
+                    display: block;
+                    height: 4px;
+                    margin-top: 3px;
+                    border-radius: 2px;
+                    background: var(--pc-track);
                     overflow: hidden;
                 }
-                /* The rows the card fills change along with a slide, not on ha-card's own timing. */
-                ha-card.sliding {
-                    transition: min-height var(--ha-animation-duration-normal, 250ms) ease;
+                .cycle-bar i {
+                    display: block;
+                    height: 100%;
+                    background: var(--pc-data);
+                    transition: width 0.6s ease-out;
                 }
-                @media (prefers-reduced-motion: reduce) {
-                    .fold,
-                    .chev,
-                    ha-card.sliding {
-                        transition: none;
-                    }
-                }
+
                 .empty,
                 .note {
                     color: var(--secondary-text-color);
                     font-size: 13px;
-                    padding: 6px 2px;
+                    line-height: 20px;
                 }
-                .extras {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 12px;
-                }
-                .extra {
-                    border-top: 1px solid var(--divider-color);
-                    padding-top: 8px;
-                }
-                .extra h3 {
-                    margin: 0 0 4px;
-                    font-size: 11px;
-                    font-weight: 700;
-                    letter-spacing: 0.06em;
-                    text-transform: uppercase;
-                    color: var(--secondary-text-color);
-                }
+
+                /* The extras' lines: a name and its value, lit on hover where they open something. */
                 .kv {
+                    position: relative;
                     display: flex;
+                    align-items: center;
                     justify-content: space-between;
                     gap: 8px;
                     box-sizing: border-box;
                     width: 100%;
-                    padding: 4px 2px;
+                    padding: calc(6px + var(--pc-stretch, 0px)) 0;
                     font-size: 13px;
+                    line-height: 20px;
                 }
-                .kv span:last-child {
+                button.kv::after {
+                    content: "";
+                    position: absolute;
+                    inset: 2px -4px;
+                    border-radius: 8px;
+                    pointer-events: none;
+                }
+                .kv .value {
                     font-weight: 600;
                     white-space: nowrap;
-                    font-variant-numeric: tabular-nums;
                 }
                 .kv-name {
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
                     min-width: 0;
-                    text-align: left;
+                    text-align: start;
                 }
                 .kv ha-icon {
                     --mdc-icon-size: 16px;
                     display: flex;
                     flex: none;
                 }
+                .kv-name .icon ha-icon {
+                    --mdc-icon-size: 16px;
+                }
                 .err {
-                    color: var(--error-color);
+                    color: var(--error-color, #db4437);
                 }
                 .warn {
                     color: var(--pc-warm);
@@ -1589,69 +2192,224 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .figure b {
                     font-size: 24px;
+                    line-height: 30px;
+                    font-weight: 500;
                 }
                 .figure b small {
-                    font-size: 12px;
+                    font-size: 13px;
                 }
                 .figure span {
                     color: var(--secondary-text-color);
                     font-size: 12px;
+                    line-height: 16px;
                 }
-                .device {
+                .share-legend {
                     display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    box-sizing: border-box;
-                    width: 100%;
-                    padding: 2px;
-                }
-                /* Running reads green like a switch that is on, stopped dimmed, as nothing here can be turned. */
-                .device .icon {
+                    flex-wrap: wrap;
+                    gap: 4px 12px;
+                    font-size: 11px;
+                    line-height: 18px;
                     color: var(--secondary-text-color);
                 }
+                .share-legend i {
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 2px;
+                    margin-inline-end: 5px;
+                }
                 .device.running .icon {
-                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
-                    color: var(--success-color, #43a047);
+                    background: color-mix(in srgb, var(--pc-data) 16%, transparent);
+                    color: var(--pc-data);
                 }
                 .device-text {
-                    flex: 1;
-                    min-width: 0;
                     display: flex;
                     flex-direction: column;
+                    min-width: 0;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
                 }
                 .device-text b {
                     font-size: 14px;
+                    line-height: 20px;
+                    font-weight: 500;
                     color: var(--primary-text-color);
                 }
-                /* A card under 280 px wide (254 of content, less its padding and border) drops the 24 hours' line and the area beside the name, for the name's room. */
+
+                /* The line, with the whole card in its dialog. */
+                .look-line.tap {
+                    cursor: pointer;
+                    border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+                }
+                .line-text {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .line .look-line-main {
+                    line-height: 16px;
+                    font-weight: 500;
+                }
+                .line .look-line-main small {
+                    font-size: 13px;
+                }
+                .line-sub {
+                    margin-top: 2px;
+                    font-size: 12px;
+                    line-height: 14px;
+                    color: var(--secondary-text-color);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .line-chart {
+                    flex: none;
+                    margin-inline-start: auto;
+                }
+                .line-chart svg {
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                }
+                /* In the dialog the card shrinks to the dialog's height, and its list scrolls, never the dialog. */
+                :host([in-dialog]) {
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+                :host([in-dialog]) ha-card {
+                    flex: 0 1 auto;
+                    min-height: 0;
+                }
+                :host([in-dialog]) ha-card > * {
+                    flex-shrink: 0;
+                }
+                :host([in-dialog]) ha-card > .list {
+                    flex-shrink: 1;
+                }
+                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. */
+                .look-dialog {
+                    padding: 0;
+                    overflow: hidden;
+                    --ha-card-border-width: 0;
+                    --ha-card-box-shadow: none;
+                    --ha-card-background: transparent;
+                }
+
+                /* A card under 280 px wide (254 of content at its 12 px of padding) drops the 24 hours' line and the area
+                   beside the name, for the name's room. */
                 @container (max-width: 254px) {
                     .spark,
                     .name small {
                         display: none;
                     }
                     /* The name gets the row's width beside the icon, the watts and the energy go under it and the bar under them. */
-                    .row .main {
+                    .main {
                         grid-template-columns: auto minmax(0, 1fr);
                         grid-template-areas: "name name" "power energy" "graph graph";
                     }
-                    .row .power,
-                    .row .energy {
-                        text-align: left;
+                    .power,
+                    .energy {
+                        justify-self: start;
+                        text-align: start;
                     }
                     .cycle {
-                        margin-right: 0;
-                        max-width: calc(100% - 42px);
+                        margin-inline-end: 0;
                     }
                 }
-                button:focus-visible {
-                    outline: 2px solid var(--pc-accent);
+
+                button:focus-visible,
+                .main.tap:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
+                }
+                .main.tap:focus-visible,
+                .kv:focus-visible,
+                .cover:focus-visible,
+                .tabs button:focus-visible,
+                .look-line.tap:focus-visible {
                     outline-offset: -2px;
+                }
+
+                @media (hover: hover) {
+                    .main.tap:hover::after,
+                    button.kv:hover::after,
+                    .tile:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    }
+                    /* The icon is filled already, so a power button answers with a ring. */
+                    .power-button:not(:disabled):hover {
+                        box-shadow: inset 0 0 0 1px var(--secondary-text-color);
+                    }
+                    .tabs button:not(.on):hover {
+                        color: var(--primary-text-color);
+                    }
+                    .fold-head:hover .chev-end,
+                    .fold-head:hover .fold-label {
+                        color: var(--primary-text-color);
+                    }
+                    .cycle:hover {
+                        background: color-mix(in srgb, var(--pc-data) 18%, transparent);
+                    }
+                    .look-line.tap:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                    }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .fold-body,
+                    .chev-end ha-icon,
+                    ha-card.look-sliding,
+                    .look-sliding :is(.main, .kv, .list-body, .list),
+                    .bar i,
+                    .stack i,
+                    .share i,
+                    .blocks i,
+                    .cycle-bar i {
+                        transition: none;
+                    }
                 }
             `,
         ];
     }
+}
+
+/**
+ * The least rows the card can be held to: its padding, the header, the chart, the room pills, the tabs and one row. The
+ * tiles scroll with the list when the card is held, so they add none.
+ */
+export function minRows(config: Partial<PowerConsumersCardConfig>): number {
+    if (config.layout === "line") return 1;
+    const tabs = config.extras_position === "tabs" && (config.extras?.length ?? 0) > 0;
+    const parts = [
+        LEAST.header,
+        ...(config.chart ? [(config.chart_rows ?? 1) * ROW_STEP_PX - GAP_PX] : []),
+        ...(config.rooms === "pills" ? [LEAST.pills] : []),
+        ...(tabs ? [LEAST.tabs] : []),
+        LEAST.row,
+    ];
+    const height = LEAST.padding + parts.reduce((sum, part) => sum + part, 0) + (parts.length - 1) * GAP_PX;
+    return (wholeRows(height) + GAP_PX) / ROW_STEP_PX;
+}
+
+if (!customElements.get("power-consumers-card")) {
+    customElements.define("power-consumers-card", PowerConsumersCard);
+    const registry = window as unknown as { customCards?: CardRegistration[] };
+    registry.customCards = registry.customCards ?? [];
+    registry.customCards.push({
+        type: "power-consumers-card",
+        name: translate(browserLanguage(), "common.name"),
+        description: translate(browserLanguage(), "common.description"),
+        documentationURL: "https://github.com/jesmak/power-consumers-card",
+        preview: true,
+    });
+    console.info(
+        `%c  POWER-CONSUMERS-CARD \n%c  ${CARD_VERSION}    `,
+        "color: orange; font-weight: bold; background: black",
+        "color: white; font-weight: bold; background: dimgray",
+    );
 }
 
 declare global {

@@ -1,7 +1,8 @@
 /**
- * Rows of buttons that keep to one line and scroll sideways when they don't fit: their edges fade where more is hidden,
- * a mouse drags them without the drag counting as a click, and a clicked button is scrolled clear of the fade. Touch
- * and trackpads scroll them as the browser does.
+ * Rows of buttons that keep to one line and scroll sideways when they don't fit, `look-side-scroll`: their edges fade
+ * where more is hidden, a mouse drags them without the drag counting as a click, and a clicked button is scrolled clear
+ * of the fade. Touch and trackpads scroll them as the browser does. Its classes start with `look-`, as look.ts's do, so
+ * they never meet a card's own.
  */
 import { css } from "lit";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
@@ -12,8 +13,8 @@ const DRAG_PX = 4;
 /** The fades' length, which a clicked button is kept clear of. */
 const FADE_PX = 24;
 
-export const sideScrollStyles = css`
-    .side-scroll {
+export const sideScrollStyles = /* @__PURE__ */ (() => css`
+    .look-side-scroll {
         display: flex;
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -21,32 +22,32 @@ export const sideScrollStyles = css`
         scrollbar-width: none;
         overscroll-behavior-x: contain;
     }
-    .side-scroll::-webkit-scrollbar {
+    .look-side-scroll::-webkit-scrollbar {
         display: none;
     }
-    .side-scroll > * {
+    .look-side-scroll > * {
         flex: none;
     }
-    .side-scroll.dragging {
+    .look-side-scroll.look-dragging {
         cursor: grabbing;
         user-select: none;
     }
-    .side-scroll.fade-left {
+    .look-side-scroll.look-fade-left {
         mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px);
     }
-    .side-scroll.fade-right {
+    .look-side-scroll.look-fade-right {
         mask-image: linear-gradient(to left, transparent, #000 ${FADE_PX}px);
     }
-    .side-scroll.fade-left.fade-right {
+    .look-side-scroll.look-fade-left.look-fade-right {
         mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), transparent);
     }
-`;
+`)();
 
 /** Marks a row by where its buttons run past its edges. A pixel to spare keeps rounding from showing a fade. */
 export function markSides(row: HTMLElement): void {
     const hidden = row.scrollWidth - row.clientWidth;
-    row.classList.toggle("fade-left", hidden > 1 && row.scrollLeft > 1);
-    row.classList.toggle("fade-right", hidden > 1 && hidden - row.scrollLeft > 1);
+    row.classList.toggle("look-fade-left", hidden > 1 && row.scrollLeft > 1);
+    row.classList.toggle("look-fade-right", hidden > 1 && hidden - row.scrollLeft > 1);
 }
 
 /** The scroll position that shows a button whole, clear of the fades, or the current one when it already is. */
@@ -113,13 +114,13 @@ export class SideScroll implements ReactiveController {
                 } catch {
                     /* the drag goes on without it */
                 }
-                row.classList.add("dragging");
+                row.classList.add("look-dragging");
             }
             row.scrollLeft = start.left - moved;
         });
         const end = () => {
             start = undefined;
-            row.classList.remove("dragging");
+            row.classList.remove("look-dragging");
         };
         row.addEventListener("pointerup", end);
         row.addEventListener("pointercancel", end);

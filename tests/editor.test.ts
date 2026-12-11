@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { configFromForm, formData, keptFrom, shownParts, tidyItem } from "../src/editor";
+import type { PowerConsumersCardConfig } from "../src/types";
+
+const base: PowerConsumersCardConfig = { type: "custom:power-consumers-card", areas: ["office"] };
+
+describe("the editor's form", () => {
+    it("ticks the parts the configuration shows, in the card's order", () => {
+        expect(shownParts(base)).toEqual(["list"]);
+        expect(shownParts({ ...base, chart: true, rooms: "tiles", show: "none", extras: ["alerts", "baseline"] })).toEqual([
+            "chart",
+            "rooms",
+            "baseline",
+            "alerts",
+        ]);
+    });
+
+    it("gives back a configuration with only what differs from the defaults", () => {
+        expect(configFromForm(formData(base), base)).toEqual(base);
+    });
+
+    it("turns the ticks into the card's own options", () => {
+        const data = { ...formData(base), shown: ["chart", "share"], chart_rows: "2", rooms: "tiles" };
+        expect(configFromForm(data, base)).toEqual({ ...base, chart: true, chart_rows: 2, show: "none", extras: ["share"] });
+    });
+
+    it("keeps the hidden list's and rooms' settings, so ticking them again finds them", () => {
+        const before = { ...base, show: "top" as const, count: 3, sort: "fixed" as const, rooms: "tiles" as const };
+        const unticked = { ...formData(before), shown: [] };
+        const kept = keptFrom(unticked, {});
+        const hidden = configFromForm(unticked, before);
+        expect(hidden).toMatchObject({ show: "none", sort: "fixed" });
+        expect(hidden).not.toHaveProperty("rooms");
+        const ticked = { ...formData(hidden, kept), shown: ["rooms", "list"] };
+        expect(configFromForm(ticked, hidden)).toMatchObject({ show: "top", count: 3, sort: "fixed", rooms: "tiles" });
+    });
+
+    it("leaves the parts alone in the line, which has none to tick", () => {
+        const before = { ...base, layout: "line" as const, chart: true, rooms: "pills" as const, show: "fold" as const };
+        const data = formData(before);
+        delete data.shown;
+        expect(configFromForm(data, before)).toEqual(before);
+    });
+
+    it("keeps a title of spaces, the way to have none, and drops a cleared one", () => {
+        expect(configFromForm({ ...formData(base), title: " " }, base).title).toBe(" ");
+        expect(configFromForm({ ...formData(base), title: "" }, base)).not.toHaveProperty("title");
+    });
+});
+
+describe("tidyItem", () => {
+    it("writes a consumer with nothing set as its entity alone", () => {
+        expect(tidyItem({ entity: "sensor.plug", toggle: true, alerts: true, always_on: false, name: "" })).toBe("sensor.plug");
+    });
+
+    it("keeps what differs from the defaults", () => {
+        expect(tidyItem({ entity: "sensor.fridge", toggle: false, always_on: true })).toEqual({
+            entity: "sensor.fridge",
+            toggle: false,
+            always_on: true,
+        });
+    });
+});

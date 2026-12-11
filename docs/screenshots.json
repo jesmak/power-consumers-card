@@ -3563,6 +3563,38 @@
                 "count": 3,
                 "extras": ["baseline", "share", "alerts"]
             }
+        },
+        {
+            "name": "line",
+            "width": 500,
+            "card": {
+                "type": "custom:power-consumers-card",
+                "layout": "line",
+                "title": "Power",
+                "areas": ["living_room", "kitchen", "office", "utility", "hallway", "garden"],
+                "house_total": "sensor.home_power",
+                "entities": [
+                    {
+                        "entity": "sensor.fridge_power",
+                        "toggle": false,
+                        "always_on": true
+                    },
+                    {
+                        "entity": "sensor.heat_pump_power",
+                        "toggle": false,
+                        "always_on": true
+                    },
+                    {
+                        "entity": "sensor.router_power",
+                        "toggle": false
+                    },
+                    {
+                        "entity": "sensor.washer_power",
+                        "washdata": "washdata_washer",
+                        "alerts": false
+                    }
+                ]
+            }
         }
     ]
 }

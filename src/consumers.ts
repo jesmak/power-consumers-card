@@ -125,14 +125,23 @@ export function switchOf(hass: HomeAssistant, entity: string): string | undefine
     return pick.length === 1 ? pick[0]!.entity_id : undefined;
 }
 
-/** A power sensor's name as the card shows it by default: its device's, or its own without a device. */
-export function deviceName(hass: HomeAssistant, state: HassEntity): string {
-    if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) return hass.formatEntityName(state, [{ type: "device" }]);
+/**
+ * A power sensor's name as the card shows it by default: its device's, or its own without a device. A device with more than
+ * one consumer in the card, such as a meter reader with a sensor for each phase, adds each sensor's own name to its own.
+ */
+export function deviceName(hass: HomeAssistant, state: HassEntity, shared = false): string {
+    if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) {
+        return hass.formatEntityName(state, shared ? [{ type: "device" }, { type: "entity" }] : [{ type: "device" }]);
+    }
     return String(state.attributes.friendly_name ?? state.entity_id);
 }
 
 /** The consumers the configuration names: its entities in their order, then each area's power sensors, less the excluded. */
-export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfig, name: (state: HassEntity) => string): Consumer[] {
+export function consumersOf(
+    hass: HomeAssistant,
+    config: PowerConsumersCardConfig,
+    name: (state: HassEntity, shared: boolean) => string,
+): Consumer[] {
     const excluded = new Set(config.exclude ?? []);
     const items = new Map<string, ItemConfig>();
     for (const entry of config.entities ?? []) {
@@ -150,16 +159,22 @@ export function consumersOf(hass: HomeAssistant, config: PowerConsumersCardConfi
             if (!items.has(found.entity)) items.set(found.entity, { entity: found.entity });
         }
     }
+    const shown = [...items.values()].filter((item) => !excluded.has(item.entity) && hass.states[item.entity]);
+    const perDevice = new Map<string, number>();
+    for (const item of shown) {
+        const device = hass.entities?.[item.entity]?.device_id;
+        if (device) perDevice.set(device, (perDevice.get(device) ?? 0) + 1);
+    }
     const consumers: Consumer[] = [];
-    for (const item of items.values()) {
-        const state = hass.states[item.entity];
-        if (excluded.has(item.entity) || !state) continue;
+    for (const item of shown) {
+        const state = hass.states[item.entity]!;
+        const device = hass.entities?.[item.entity]?.device_id;
         const area = areaOf(hass, item.entity);
         const areaName = area ? (hass.areas?.[area]?.name ?? area) : undefined;
         const washdata = washdataOf(hass, item.entity, item.washdata);
         consumers.push({
             entity: item.entity,
-            name: item.name || name(state),
+            name: item.name || name(state, !!device && perDevice.get(device)! > 1),
             icon: item.icon,
             area,
             areaName,

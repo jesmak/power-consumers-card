@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     baseline,
+    byArea,
     consumersOf,
     everyone,
     hourStart,
@@ -135,6 +136,21 @@ describe("consumersOf", () => {
         expect(found[1]!.name).toBe("Hall lights");
     });
 
+    it("names the consumers of a device with more than one in the card by the sensor's name too", () => {
+        const hass = home();
+        hass.states["sensor.kettle_phase_power"] = power("sensor.kettle_phase_power", "600");
+        hass.entities!["sensor.kettle_phase_power"] = { entity_id: "sensor.kettle_phase_power", device_id: "kettle", name: "Phase" };
+        const named = (state: HassEntity, shared: boolean) => `${state.entity_id}${shared ? " shared" : ""}`;
+        const entities = ["sensor.kettle_power", "sensor.kettle_phase_power", "sensor.wall_power"];
+        expect(consumersOf(hass, { type: "x", entities }, named).map((c) => c.name)).toEqual([
+            "sensor.kettle_power shared",
+            "sensor.kettle_phase_power shared",
+            "sensor.wall_power",
+        ]);
+        const one = consumersOf(hass, { type: "x", entities, exclude: ["sensor.kettle_phase_power"] }, named);
+        expect(one.map((c) => c.name)).toEqual(["sensor.kettle_power", "sensor.wall_power"]);
+    });
+
     it("keeps an unavailable consumer, with no power", () => {
         const tv = consumersOf(home(), { type: "x", areas: ["living"] }, name).find((c) => c.entity === "sensor.tv_power");
         expect(tv?.power).toBeNull();
@@ -263,6 +279,13 @@ describe("baseline", () => {
     it("has none without a night", () => {
         expect(baseline(new Map(), Date.now())).toBeUndefined();
     });
+
+    it("reads only the hours from 02 to 05", () => {
+        const hours = nights([20]);
+        hours.set(new Date(2026, 10, 30, 1).getTime(), 5);
+        hours.set(new Date(2026, 10, 30, 5).getTime(), 5);
+        expect(baseline(hours, Date.now())).toBe(20);
+    });
 });
 
 describe("unusual", () => {
@@ -343,6 +366,16 @@ describe("sorting and splitting", () => {
 
     it("sorts by power now, the unavailable last", () => {
         expect(sorted(list, { type: "x" }).map((x) => x.entity)).toEqual(["b", "d", "a", "c"]);
+    });
+
+    it("groups by area in the order they come, those without an area last", () => {
+        const placed = (entity: string, area?: string) => ({ ...c(entity, 1, 0), area, areaName: area?.toUpperCase() });
+        const groups = byArea([placed("a"), placed("b", "office"), placed("c", "hall"), placed("d", "office")]);
+        expect(groups.map((g) => [g.name, g.consumers.map((x) => x.entity)])).toEqual([
+            ["OFFICE", ["b", "d"]],
+            ["HALL", ["c"]],
+            [undefined, ["a"]],
+        ]);
     });
 
     it("keeps the configured order when asked", () => {

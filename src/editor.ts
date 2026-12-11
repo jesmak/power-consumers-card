@@ -1,18 +1,34 @@
 /**
- * The card's visual editor: its sources (areas, and every consumer the card finds, each with settings of its own, hidden
- * or shown), how the rows are shown, what sits above them, the extras, how the card rounds its height to the rows of a
- * sections view and how a list that scrolls shows that there is more. Its height mode is set in YAML only.
+ * The card's visual editor, in the order the card is read: its layout, title and icon, where its consumers come from (the
+ * areas, every consumer the card finds, each opening its own settings, hidden or shown, and the home's total), then the
+ * parts it shows with each part's settings, the list's greatest height and the interactions. A setting the chosen layout
+ * or a hidden part has no use for is hidden. The card's rows where there is no layout tab, and its height in pixels, are
+ * set in YAML only.
  */
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { DEFAULT_IDLE_BELOW, DEFAULT_SCROLL_INDICATOR, DEFAULT_TOP_COUNT } from "./const";
+import { DEFAULT_IDLE_BELOW, DEFAULT_TOP_COUNT } from "./const";
 import { consumersOf, deviceName, everyone } from "./consumers";
-import { scrollIndicatorData, scrollIndicatorSchema, tidyScrollIndicator } from "./fade";
+import {
+    dropdown,
+    editorHelperStyle,
+    editorList,
+    editorListStyle,
+    helperOf,
+    interactionsSection,
+    layoutField,
+    listRowsField,
+    shownField,
+    Typing,
+    typedOnly,
+} from "./editor-parts";
+import type { ItemRow, Text } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
+import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { rowStepData, rowStepSchema, tidyRowStep } from "./rows";
+import { EXTRAS } from "./types";
 import type { ItemConfig, PowerConsumersCardConfig } from "./types";
 
 interface SchemaEntry {
@@ -20,9 +36,10 @@ interface SchemaEntry {
 }
 
 const POWER = { domain: "sensor", device_class: "power" };
+const LAYOUTS = ["full", "line"];
 
-/** How long typing pauses before the change goes to Home Assistant. */
-const TYPING_MS = 350;
+/** The full layout's parts to tick, in the order the card shows them. */
+const PARTS = ["chart", "rooms", "list", ...EXTRAS];
 
 /** A consumer's own settings, as the list of consumers opens them. */
 const ITEM_SCHEMA = [
@@ -38,95 +55,168 @@ const ITEM_SCHEMA = [
     { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } },
 ];
 
-const TOP_SCHEMA = [
-    { name: "title", selector: { text: {} } },
-    { name: "areas", selector: { area: { multiple: true, entity: POWER } } },
-];
-
-function schema(config: PowerConsumersCardConfig, text: (key: string) => string) {
-    const choice = (name: string, values: string[]) => ({
-        name,
-        selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } },
-    });
+/** The layout, the title, the icon and the areas. */
+function topSchema(text: Text): unknown[] {
     return [
-        {
-            type: "expandable",
-            name: "rows_section",
-            flatten: true,
-            schema: [
-                choice("show", ["all", "top", "fold", "none"]),
-                ...(config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : []),
-                { name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
-                choice("sort", ["power", "fixed"]),
-                choice("row_style", ["bar", "blocks"]),
-                { name: "group_by_area", selector: { boolean: {} } },
-                { name: "toggles", selector: { boolean: {} } },
-                { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
-            ],
-        },
-        {
-            type: "expandable",
-            name: "top_section",
-            flatten: true,
-            schema: [
-                choice("rooms", ["pills", "tiles", "none"]),
-                { name: "chart", selector: { boolean: {} } },
-                { name: "house_total", selector: { entity: { filter: POWER } } },
-            ],
-        },
-        {
-            type: "expandable",
-            name: "extras_section",
-            flatten: true,
-            schema: [
-                {
-                    name: "extras",
-                    selector: {
-                        select: {
-                            multiple: true,
-                            mode: "list",
-                            options: ["devices", "baseline", "share", "alerts"].map((value) => ({ value, label: text(`extras.${value}`) })),
-                        },
-                    },
-                },
-                choice("extras_position", ["below", "tabs"]),
-                ...(config.extras_position === "tabs"
-                    ? [
-                          {
-                              name: "default_tab",
-                              selector: {
-                                  select: {
-                                      mode: "dropdown",
-                                      options: [...(config.show === "none" ? [] : ["consumers"]), ...(config.extras ?? [])].map(
-                                          (value) => ({
-                                              value,
-                                              label: text(value === "consumers" ? "common.consumers" : `extras.${value}`),
-                                          }),
-                                      ),
-                                  },
-                              },
-                          },
-                      ]
-                    : []),
-                { name: "baseline_always_on", selector: { boolean: {} } },
-                {
-                    name: "alert_types",
-                    selector: {
-                        select: {
-                            multiple: true,
-                            mode: "list",
-                            options: ["unavailable", "more", "less"].map((value) => ({
-                                value,
-                                label: text(`editor.alert_types_${value}`),
-                            })),
-                        },
-                    },
-                },
-            ],
-        },
-        ...rowStepSchema(config, text),
-        ...scrollIndicatorSchema(text),
+        layoutField(LAYOUTS, text),
+        { name: "title", selector: { text: {} } },
+        { name: "icon", selector: { icon: {} } },
+        { name: "areas", selector: { area: { multiple: true, entity: POWER } } },
     ];
+}
+
+/** The home's total and the idle limit, then the full layout's parts, each part's settings while it is shown, and the rest. */
+function restSchema(config: PowerConsumersCardConfig, shown: string[], text: Text): unknown[] {
+    const full = config.layout !== "line";
+    const has = (part: string) => full && shown.includes(part);
+    const extras = EXTRAS.filter(has);
+    const tabs = extras.length > 0 && config.extras_position === "tabs";
+    const number = (name: string, options: Record<string, unknown>) => ({ name, selector: { number: { mode: "box", ...options } } });
+    return [
+        { name: "house_total", selector: { entity: { filter: POWER } } },
+        number("idle_below", { min: 0, unit_of_measurement: "W" }),
+        ...(full ? [shownField(PARTS, (part) => text(`editor.part_${part}`))] : []),
+        ...(has("chart") ? [dropdown("chart_rows", ["1", "2", "3"], text)] : []),
+        ...(has("rooms") ? [dropdown("rooms", ["pills", "tiles"], text)] : []),
+        ...(has("list")
+            ? [
+                  dropdown("show", ["all", "top", "fold"], text),
+                  ...(config.show === "top" ? [number("count", { min: 1, max: 50 })] : []),
+                  dropdown("sort", ["power", "fixed"], text),
+                  dropdown("row_style", ["bar", "blocks"], text),
+                  { name: "group_by_area", selector: { boolean: {} } },
+                  { name: "toggles", selector: { boolean: {} } },
+                  number("chart_max", { min: 1, unit_of_measurement: "W" }),
+              ]
+            : []),
+        ...(extras.length ? [dropdown("extras_position", ["below", "tabs"], text)] : []),
+        ...(tabs ? [dropdown("default_tab", [...(has("list") ? ["consumers"] : []), ...extras], text)] : []),
+        ...(has("baseline") ? [{ name: "baseline_always_on", selector: { boolean: {} } }] : []),
+        ...(has("alerts")
+            ? [
+                  {
+                      name: "alert_types",
+                      selector: {
+                          select: {
+                              multiple: true,
+                              mode: "list",
+                              options: ["unavailable", "more", "less"].map((value) => ({
+                                  value,
+                                  label: text(`editor.alert_types_${value}`),
+                              })),
+                          },
+                      },
+                  },
+              ]
+            : []),
+        ...(full ? listRowsField(heightStyle(config, "grid") !== "") : []),
+        interactionsSection(),
+    ];
+}
+
+const DEFAULTS: Record<string, unknown> = {
+    layout: "full",
+    show: "all",
+    sort: "power",
+    row_style: "bar",
+    extras_position: "below",
+    chart_rows: "1",
+    count: DEFAULT_TOP_COUNT,
+    idle_below: DEFAULT_IDLE_BELOW,
+};
+
+/** The parts the configuration shows, as the form's ticks. */
+export function shownParts(config: PowerConsumersCardConfig): string[] {
+    const on: Record<string, boolean> = {
+        chart: Boolean(config.chart),
+        rooms: (config.rooms ?? "none") !== "none",
+        list: config.show !== "none",
+        ...Object.fromEntries(EXTRAS.map((extra) => [extra, (config.extras ?? []).includes(extra)])),
+    };
+    return PARTS.filter((part) => on[part]);
+}
+
+/**
+ * The settings of the rooms and the list as they were when those parts were unticked. The configuration then says only
+ * `none`, so the editor keeps them while it is open, and ticking a part again brings them back.
+ */
+export interface Kept {
+    rooms?: unknown;
+    show?: unknown;
+    count?: unknown;
+}
+
+/** The settings to keep from the forms' data, for the parts it leaves unticked. */
+export function keptFrom(data: Record<string, unknown>, kept: Kept): Kept {
+    const shown = data.shown;
+    if (!Array.isArray(shown) || data.layout === "line") return kept;
+    return {
+        ...kept,
+        ...(shown.includes("rooms") ? {} : { rooms: data.rooms }),
+        ...(shown.includes("list") ? {} : { show: data.show, count: data.count }),
+    };
+}
+
+/** The configuration as the forms' data, with the defaults in force shown and the parts as ticks. */
+export function formData(config: PowerConsumersCardConfig, kept: Kept = {}): Record<string, unknown> {
+    const rest: Partial<PowerConsumersCardConfig> = { ...config };
+    // The consumers are edited in their own list.
+    delete rest.entities;
+    delete rest.exclude;
+    return {
+        ...DEFAULTS,
+        ...rest,
+        show: config.show === "none" ? (kept.show ?? "all") : (config.show ?? "all"),
+        ...(config.show === "none" && kept.count !== undefined ? { count: kept.count } : {}),
+        rooms: (config.rooms ?? "none") === "none" ? (kept.rooms ?? "pills") : config.rooms,
+        chart_rows: String(config.chart_rows ?? 1),
+        default_tab: config.default_tab ?? "consumers",
+        shown: shownParts(config),
+    };
+}
+
+/**
+ * The forms' data as the configuration, the consumers kept as they were, with the defaults and empty fields left out, so
+ * it stays as short as one written by hand. A part's settings stay while it is hidden, so ticking it again finds them.
+ */
+export function configFromForm(data: Record<string, unknown>, before: PowerConsumersCardConfig): PowerConsumersCardConfig {
+    const { shown, ...rest } = data;
+    const config: Record<string, unknown> = { ...rest, entities: before.entities, exclude: before.exclude };
+    if (Array.isArray(shown) && config.layout !== "line") {
+        const ticked = shown as string[];
+        config.chart = ticked.includes("chart");
+        config.rooms = ticked.includes("rooms") ? config.rooms : "none";
+        config.show = ticked.includes("list") ? config.show : "none";
+        config.extras = EXTRAS.filter((extra) => ticked.includes(extra));
+    } else {
+        config.rooms = before.rooms;
+        config.show = before.show;
+    }
+    config.chart_rows = Number(config.chart_rows);
+    for (const [key, value] of Object.entries(DEFAULTS)) if (config[key] === value || config[key] === Number(value)) delete config[key];
+    if (config.rooms === "none" || config.rooms === undefined) delete config.rooms;
+    if (config.show === "all") delete config.show;
+    if (config.show !== "top") delete config.count;
+    if (config.default_tab === "consumers" || config.extras_position !== "tabs") delete config.default_tab;
+    // All three kinds are the default, so a full list is left out.
+    if ((config.alert_types as unknown[] | undefined)?.length === 3) delete config.alert_types;
+    for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
+    const empty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+    for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max", "icon", "list_rows"]) {
+        if (empty(config[key])) delete config[key];
+    }
+    // A cleared title is unset, which brings the default back. A space is kept, as it is the way to have none.
+    if (!config.title) delete config.title;
+    return config as unknown as PowerConsumersCardConfig;
+}
+
+/** A consumer's entry with its defaults left out, written as its entity alone when nothing else is set. */
+export function tidyItem(item: ItemConfig): string | ItemConfig {
+    const defaults: Record<string, unknown> = { toggle: true, always_on: false, alerts: true };
+    const kept = Object.fromEntries(
+        Object.entries(item).filter(([key, value]) => value !== undefined && value !== null && value !== "" && defaults[key] !== value),
+    ) as unknown as ItemConfig;
+    return Object.keys(kept).length === 1 ? kept.entity : kept;
 }
 
 @customElement("power-consumers-card-editor")
@@ -135,14 +225,10 @@ export class PowerConsumersCardEditor extends LitElement {
     @state() private config: PowerConsumersCardConfig = { type: "custom:power-consumers-card" };
     /** The consumer whose settings are open in the list, one at a time. */
     @state() private open?: string;
-    /** A typed change waiting to go to Home Assistant, so the card isn't rebuilt on every key. */
-    private pending?: number;
-
-    public disconnectedCallback(): void {
-        super.disconnectedCallback();
-        // A dialog closed right after typing still saves what was typed.
-        if (this.pending !== undefined) this.send();
-    }
+    /** Whether the picker of a consumer to add is shown. */
+    @state() private adding = false;
+    private typing = new Typing(this, () => this.send());
+    private kept: Kept = {};
 
     public setConfig(config: PowerConsumersCardConfig): void {
         this.config = { ...config };
@@ -150,40 +236,36 @@ export class PowerConsumersCardEditor extends LitElement {
 
     protected render(): TemplateResult | typeof nothing {
         if (!this.hass) return nothing;
-        // The object selector edits objects, so a consumer named by its entity alone is shown as one.
-        const data = {
-            show: "all",
-            sort: "power",
-            row_style: "bar",
-            rooms: "none",
-            extras_position: "below",
-            count: DEFAULT_TOP_COUNT,
-            idle_below: DEFAULT_IDLE_BELOW,
-            ...this.config,
-            entities: (this.config.entities ?? []).map((entry) => (typeof entry === "string" ? { entity: entry } : entry)),
-        };
+        const text = (key: string) => this.text(key);
+        const data = formData(this.config, this.kept);
         const form = (schema: unknown[]) =>
             html`<ha-form
                 .hass=${this.hass}
-                .data=${scrollIndicatorData(rowStepData(data), DEFAULT_SCROLL_INDICATOR)}
+                .data=${data}
                 .schema=${schema}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
+                .computeHelper=${(entry: SchemaEntry) => helperOf(text, entry.name)}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-        return html`${form(TOP_SCHEMA)} ${this.consumers()} ${form(schema(this.config, (key) => this.text(key)))}`;
+        return html`${form(topSchema(text))} ${this.consumers()}
+            <p class="editor-helper">${this.text("editor.consumers_helper")}</p>
+            ${form(restSchema(this.config, shownParts(this.config), text))}`;
+    }
+
+    private get items(): ItemConfig[] {
+        return (this.config.entities ?? []).map((entry) => (typeof entry === "string" ? { entity: entry } : entry));
     }
 
     /**
-     * Every consumer the card finds, hidden ones greyed in their place, each opening its own settings under it. Settings are
+     * Every consumer the card finds, hidden ones in their place, each opening its own settings under it. Settings are
      * written for a consumer only once one differs from its default, so an area still brings its new devices by itself.
      */
     private consumers(): TemplateResult {
         const hass = this.hass!;
         const config = this.config;
-        const items = (config.entities ?? []).map((entry) => (typeof entry === "string" ? { entity: entry } : entry));
+        const items = this.items;
         const hidden = new Set(config.exclude ?? []);
-        const name = (state: Parameters<typeof deviceName>[1]) => deviceName(hass, state);
+        const name = (state: Parameters<typeof deviceName>[1], shared: boolean) => deviceName(hass, state, shared);
         const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
         // In the areas' order and then those added on their own, so a row stays where it was when its settings change.
         const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c) => c.entity);
@@ -193,65 +275,61 @@ export class PowerConsumersCardEditor extends LitElement {
             ...found.filter((c) => !fromAreas.has(c.entity)),
         ];
         const nested = new Set(found.flatMap((c) => c.children?.map((child) => child.entity) ?? []));
-        const row = (c: (typeof all)[number]) => {
+        const row = (c: (typeof all)[number]): ItemRow => {
             const item = items.find((i) => i.entity === c.entity);
             const single = !fromAreas.has(c.entity);
             const off = hidden.has(c.entity);
             const edited = item && Object.keys(item).length > 1;
-            const open = this.open === c.entity && !off;
-            const where = off
-                ? this.text("editor.consumer_hidden")
-                : c.inside && nested.has(c.entity)
-                  ? this.format("editor.consumer_inside", { name: all.find((o) => o.entity === c.inside)?.name ?? c.inside })
-                  : (c.areaName ?? "");
+            const where =
+                c.inside && nested.has(c.entity)
+                    ? this.format("editor.consumer_inside", { name: all.find((o) => o.entity === c.inside)?.name ?? c.inside })
+                    : c.areaName;
             const watts = c.power === null ? this.text("common.unavailable") : `${Math.round(c.power * 10) / 10} W`;
-            return html`<div class="consumer ${off ? "off" : ""} ${open ? "open" : ""}">
-                    <button class="pick" ?disabled=${off} @click=${() => (this.open = open ? undefined : c.entity)}>
-                        <span class="icon"
-                            ><ha-state-icon
-                                .hass=${hass}
-                                .stateObj=${hass.states[c.switch ?? c.entity]}
-                                .icon=${c.icon ?? (c.switch ? undefined : "mdi:flash")}
-                            ></ha-state-icon
-                        ></span>
-                        <span class="text">
-                            <b
-                                >${c.name}${edited ? html`<span class="chip">${this.text("editor.consumer_edited")}</span>` : nothing}${
-                                    single ? html`<span class="chip single">${this.text("editor.consumer_single")}</span>` : nothing
-                                }</b
-                            >
-                            <small>${off ? where : [watts, where].filter(Boolean).join(" · ")}</small>
-                        </span>
-                        ${off ? nothing : html`<ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>`}
-                    </button>
-                    <button
-                        class="eye"
-                        title=${this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide")}
-                        @click=${() => (single ? this.removeConsumer(c.entity) : this.hide(c.entity, !off))}
-                    >
-                        <ha-icon icon=${single ? "mdi:delete-outline" : off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.itemForm(c.entity, item, c.name, single) : nothing}`;
+            const sub = off
+                ? this.text("editor.consumer_hidden")
+                : [watts, where, edited ? this.text("editor.consumer_edited") : "", single ? this.text("editor.consumer_single") : ""]
+                      .filter(Boolean)
+                      .join(" · ");
+            const open = this.open === c.entity && !off;
+            const label = this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide");
+            return {
+                icon: c.icon ?? (hass.states[c.switch ?? c.entity]?.attributes.icon as string | undefined) ?? "mdi:flash",
+                title: c.name,
+                sub,
+                open,
+                toggle: () => (this.open = open || off ? undefined : c.entity),
+                tools: html`<button
+                    class="editor-act"
+                    title=${label}
+                    aria-label=${label}
+                    @click=${() => (single ? this.removeConsumer(c.entity) : this.hide(c.entity, !off))}
+                >
+                    <ha-icon icon=${single ? "mdi:delete-outline" : off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>
+                </button>`,
+                form: () => this.itemForm(c.entity, item, c.name, single),
+            };
         };
-        return html`<div class="consumers">
-            <div class="heading">${this.text("editor.consumers")}<span>${all.length - hidden.size} / ${all.length}</span></div>
-            ${all.length ? all.map(row) : html`<div class="none">${this.text("editor.consumers_none")}</div>`}
-            <ha-form
-                class="add"
-                .hass=${hass}
-                .data=${{}}
-                .schema=${[{ name: "add", selector: { entity: { filter: POWER } } }]}
-                .computeLabel=${() => this.text("editor.consumer_add")}
-                @value-changed=${(event: CustomEvent<{ value: { add?: string } }>) => this.add(event.detail.value.add)}
-            ></ha-form>
-        </div>`;
+        const adding = this.adding
+            ? html`<ha-form
+                  class="add"
+                  .hass=${hass}
+                  .data=${{}}
+                  .schema=${[{ name: "add", selector: { entity: { filter: POWER } } }]}
+                  .computeLabel=${() => this.text("editor.consumer_add")}
+                  @value-changed=${(event: CustomEvent<{ value: { add?: string } }>) => this.add(event.detail.value.add)}
+              ></ha-form>`
+            : nothing;
+        return editorList(
+            all.map(row),
+            { heading: this.text("editor.consumers"), none: this.text("editor.consumers_none"), add: this.text("editor.consumer_add") },
+            () => (this.adding = !this.adding),
+            { adding: this.adding, after: adding },
+        );
     }
 
     /** A consumer's settings, its switches shown at their defaults when not set. */
     private itemForm(entity: string, item: ItemConfig | undefined, shown: string, single: boolean): TemplateResult {
-        return html`<div class="item-form">
-            <ha-form
+        return html`<ha-form
                 .hass=${this.hass}
                 .data=${{ toggle: true, alerts: true, always_on: false, ...item }}
                 .schema=${ITEM_SCHEMA}
@@ -259,25 +337,29 @@ export class PowerConsumersCardEditor extends LitElement {
                 .computeHelper=${(entry: SchemaEntry) =>
                     entry.name === "name" && !item?.name
                         ? this.format("editor.item_name_default", { name: shown })
-                        : this.helper(`item_${entry.name}`)}
-                @value-changed=${(event: CustomEvent<{ value: ItemConfig }>) => this.setItem({ ...event.detail.value, entity })}
+                        : helperOf((key) => this.text(key), `item_${entry.name}`)}
+                @value-changed=${(event: CustomEvent<{ value: ItemConfig }>) => this.setItem({ ...event.detail.value, entity }, item)}
             ></ha-form>
             ${
                 item && Object.keys(item).length > 1
-                    ? html`<button class="reset" @click=${() => this.setItem({ entity }, !single)}>
+                    ? html`<button class="reset" @click=${() => this.setItem({ entity }, item, !single)}>
                           <ha-icon icon="mdi:restore"></ha-icon>${this.text("editor.consumer_reset")}
                       </button>`
                     : nothing
-            }
-        </div>`;
+            }`;
     }
 
-    /** Writes a consumer's settings, or with `drop` takes its entry out, as an area brings it anyway. */
-    private setItem(item: ItemConfig, drop = false): void {
-        const entries = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== item.entity);
+    /** Writes a consumer's settings in its place, or with `drop` takes its entry out, as an area brings it anyway. */
+    private setItem(item: ItemConfig, before: ItemConfig | undefined, drop = false): void {
+        const entries = [...(this.config.entities ?? [])];
+        const at = entries.findIndex((entry) => (typeof entry === "string" ? entry : entry.entity) === item.entity);
         // The entity first, as it reads in YAML.
         const { entity, ...settings } = item;
-        this.commit({ ...this.config, entities: drop ? entries : [...entries, { entity, ...settings }] }, entity, !drop);
+        const tidy = tidyItem({ entity, ...settings });
+        if (drop) entries.splice(at, 1);
+        else if (at >= 0) entries[at] = tidy;
+        else entries.push(tidy);
+        this.commit({ ...this.config, entities: entries }, typedOnly(item, before, ["name", "chart_max"]));
     }
 
     private hide(entity: string, hide: boolean): void {
@@ -294,69 +376,28 @@ export class PowerConsumersCardEditor extends LitElement {
 
     private add(entity?: string): void {
         if (!entity) return;
-        const known = (this.config.entities ?? []).some((entry) => (typeof entry === "string" ? entry : entry.entity) === entity);
+        this.adding = false;
+        const known = this.items.some((item) => item.entity === entity);
         this.commit({ ...this.config, entities: known ? this.config.entities : [...(this.config.entities ?? []), entity] });
     }
 
-    private valueChanged(event: CustomEvent<{ value: PowerConsumersCardConfig }>): void {
-        // The forms show their defaults and the consumers as objects. What they hand back is what the card is configured with.
-        this.commit({ ...event.detail.value, entities: this.config.entities, exclude: this.config.exclude }, undefined, true);
+    private valueChanged(event: CustomEvent<{ value: Record<string, unknown> }>): void {
+        this.kept = keptFrom(event.detail.value, this.kept);
+        const config = configFromForm(event.detail.value, this.config);
+        this.commit(
+            { ...config, type: this.config.type },
+            typedOnly(config, this.config, ["title", "idle_below", "count", "chart_max", "list_rows"]),
+        );
     }
 
-    /** Tidies a configuration and hands it to Home Assistant, keeping the order of a consumer whose entry was rewritten. */
-    private commit(value: PowerConsumersCardConfig, rewritten?: string, typed = false): void {
-        if (rewritten) {
-            const before = (this.config.entities ?? []).findIndex(
-                (entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten,
-            );
-            const entries = [...(value.entities ?? [])];
-            const now = entries.findIndex((entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten);
-            if (before >= 0 && now >= 0 && before !== now) entries.splice(before, 0, entries.splice(now, 1)[0]!);
-            value = { ...value, entities: entries };
-        }
-        const config: PowerConsumersCardConfig = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
-        const empty = (value: unknown) =>
-            value === undefined || value === null || String(value) === "" || (Array.isArray(value) && value.length === 0);
-        // A consumer with nothing but its entity is written as the entity alone, so the configuration stays short.
-        config.entities = (config.entities ?? [])
-            .map((entry) => (typeof entry === "string" ? { entity: entry } : entry))
-            .filter((item): item is ItemConfig => Boolean(item?.entity))
-            .map((item) => {
-                // A switch turned back to its default is left out too, so the consumer still collapses to its entity.
-                const defaultItem: Record<string, unknown> = { toggle: true, always_on: false, alerts: true };
-                const kept = Object.fromEntries(
-                    Object.entries(item).filter(([key, value]) => !empty(value) && defaultItem[key] !== value),
-                ) as unknown as ItemConfig;
-                return Object.keys(kept).length === 1 ? kept.entity : kept;
-            });
-        // The defaults are left out, and so is what an option not chosen would only carry along.
-        const defaults: Record<string, unknown> = { show: "all", sort: "power", row_style: "bar", rooms: "none", extras_position: "below" };
-        for (const [key, value] of Object.entries(defaults)) {
-            if (config[key as keyof PowerConsumersCardConfig] === value) delete config[key as keyof PowerConsumersCardConfig];
-        }
-        if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
-        if (config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
-        // All three kinds are the default, so a full list is left out.
-        if (config.alert_types?.length === 3) delete config.alert_types;
-        if (config.extras_position !== "tabs") delete config.default_tab;
-        for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"] as const) {
-            if (config[key] === false) delete config[key];
-        }
-        // An empty title is kept, as it hides the header. Only a title never set is left out.
-        if (config.title == null) delete config.title;
-        for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max"] as const) {
-            if (empty(config[key])) delete config[key];
-        }
-        this.config = config;
-        // A typed change goes once typing pauses, a click at once, along with anything typed before it.
-        window.clearTimeout(this.pending);
-        if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
-        else this.send();
+    private commit(config: PowerConsumersCardConfig, typed = false): void {
+        const tidy = { ...config };
+        for (const key of ["entities", "exclude"] as const) if (!tidy[key]?.length) delete tidy[key];
+        this.config = tidy;
+        this.typing.changed(typed);
     }
 
     private send(): void {
-        window.clearTimeout(this.pending);
-        this.pending = undefined;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
     }
 
@@ -368,149 +409,39 @@ export class PowerConsumersCardEditor extends LitElement {
         return translate(this.language(), key);
     }
 
-    private helper(name: string): string | undefined {
-        const key = `editor.${name}_helper`;
-        const helper = translate(this.language(), key);
-        return helper === key ? undefined : helper;
-    }
-
     private language(): string {
         return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
     }
 
-    static styles = css`
-        .consumers {
-            margin: 16px 0;
-        }
-        .heading {
-            display: flex;
-            justify-content: space-between;
-            font-weight: 500;
-            margin-bottom: 6px;
-        }
-        .heading span,
-        .none {
-            color: var(--secondary-text-color);
-            font-weight: 400;
-        }
-        .consumer {
-            display: flex;
-            align-items: center;
-            border-radius: 8px;
-        }
-        .consumer.open {
-            background: var(--secondary-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        .consumer.off .pick {
-            opacity: 0.45;
-        }
-        .consumer.off b {
-            text-decoration: line-through;
-        }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-        .pick {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px;
-            text-align: left;
-            border-radius: 8px;
-        }
-        .pick:disabled {
-            cursor: default;
-        }
-        .consumer:not(.open) .pick:not(:disabled):hover {
-            background: var(--secondary-background-color);
-        }
-        .icon {
-            flex: none;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            background: var(--secondary-background-color);
-            color: var(--state-icon-color);
-            --mdc-icon-size: 18px;
-            /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
-            line-height: 0;
-        }
-        .text {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        .text b {
-            font-weight: 500;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .text small {
-            color: var(--secondary-text-color);
-            font-size: 12px;
-        }
-        .chip {
-            margin-left: 6px;
-            padding: 1px 7px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 400;
-            background: color-mix(in srgb, var(--primary-color) 20%, transparent);
-            color: var(--primary-color);
-        }
-        .chip.single {
-            background: color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent);
-            color: var(--warning-color, #ffa600);
-        }
-        .chev,
-        .eye {
-            color: var(--secondary-text-color);
-        }
-        .eye {
-            flex: none;
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-        }
-        .eye:hover {
-            background: var(--secondary-background-color);
-            color: var(--primary-text-color);
-        }
-        .item-form {
-            background: var(--secondary-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 12px 12px;
-            margin-bottom: 6px;
-        }
-        .reset {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 8px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            color: var(--primary-color);
-            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
-            --mdc-icon-size: 18px;
-        }
-        .add {
-            display: block;
-            margin-top: 8px;
-        }
-    `;
+    static styles = [
+        editorListStyle,
+        editorHelperStyle,
+        css`
+            .add {
+                display: block;
+                margin-top: 8px;
+            }
+            .reset {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                margin-top: 8px;
+                padding: 6px 12px;
+                font: inherit;
+                border-radius: 999px;
+                background: none;
+                color: var(--primary-text-color);
+                border: 1px solid var(--divider-color);
+                cursor: pointer;
+                --mdc-icon-size: 18px;
+            }
+            @media (hover: hover) {
+                .reset:hover {
+                    border-color: var(--secondary-text-color);
+                }
+            }
+        `,
+    ];
 }
 
 declare global {

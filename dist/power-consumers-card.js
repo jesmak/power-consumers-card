@@ -1,10 +1,10 @@
-/*! power-consumers-card 1.0.0 | MIT License */
+/*! power-consumers-card 2.0.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
-  for (var i7 = decorators.length - 1, decorator; i7 >= 0; i7--)
-    if (decorator = decorators[i7])
+  for (var i8 = decorators.length - 1, decorator; i8 >= 0; i8--)
+    if (decorator = decorators[i8])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp(target, key, result);
   return result;
@@ -16,8 +16,8 @@ var e = t.ShadowRoot && (void 0 === t.ShadyCSS || t.ShadyCSS.nativeShadow) && "a
 var s = /* @__PURE__ */ Symbol();
 var o = /* @__PURE__ */ new WeakMap();
 var n = class {
-  constructor(t6, e6, o6) {
-    if (this._$cssResult$ = true, o6 !== s) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+  constructor(t6, e6, o7) {
+    if (this._$cssResult$ = true, o7 !== s) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
     this.cssText = t6, this.t = e6;
   }
   get styleSheet() {
@@ -35,18 +35,18 @@ var n = class {
 };
 var r = (t6) => new n("string" == typeof t6 ? t6 : t6 + "", void 0, s);
 var i = (t6, ...e6) => {
-  const o6 = 1 === t6.length ? t6[0] : e6.reduce((e7, s5, o7) => e7 + ((t7) => {
+  const o7 = 1 === t6.length ? t6[0] : e6.reduce((e7, s5, o8) => e7 + ((t7) => {
     if (true === t7._$cssResult$) return t7.cssText;
     if ("number" == typeof t7) return t7;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + t7 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(s5) + t6[o7 + 1], t6[0]);
-  return new n(o6, t6, s);
+  })(s5) + t6[o8 + 1], t6[0]);
+  return new n(o7, t6, s);
 };
-var S = (s5, o6) => {
-  if (e) s5.adoptedStyleSheets = o6.map((t6) => t6 instanceof CSSStyleSheet ? t6 : t6.styleSheet);
-  else for (const e6 of o6) {
-    const o7 = document.createElement("style"), n5 = t.litNonce;
-    void 0 !== n5 && o7.setAttribute("nonce", n5), o7.textContent = e6.cssText, s5.appendChild(o7);
+var S = (s5, o7) => {
+  if (e) s5.adoptedStyleSheets = o7.map((t6) => t6 instanceof CSSStyleSheet ? t6 : t6.styleSheet);
+  else for (const e6 of o7) {
+    const o8 = document.createElement("style"), n6 = t.litNonce;
+    void 0 !== n6 && o8.setAttribute("nonce", n6), o8.textContent = e6.cssText, s5.appendChild(o8);
   }
 };
 var c = e ? (t6) => t6 : (t6) => t6 instanceof CSSStyleSheet ? ((t7) => {
@@ -73,23 +73,23 @@ var u = { toAttribute(t6, s5) {
   }
   return t6;
 }, fromAttribute(t6, s5) {
-  let i7 = t6;
+  let i8 = t6;
   switch (s5) {
     case Boolean:
-      i7 = null !== t6;
+      i8 = null !== t6;
       break;
     case Number:
-      i7 = null === t6 ? null : Number(t6);
+      i8 = null === t6 ? null : Number(t6);
       break;
     case Object:
     case Array:
       try {
-        i7 = JSON.parse(t6);
+        i8 = JSON.parse(t6);
       } catch (t7) {
-        i7 = null;
+        i8 = null;
       }
   }
-  return i7;
+  return i8;
 } };
 var f = (t6, s5) => !i2(t6, s5);
 var b = { attribute: true, type: String, converter: u, reflect: false, useDefault: false, hasChanged: f };
@@ -103,11 +103,11 @@ var y = class extends HTMLElement {
   }
   static createProperty(t6, s5 = b) {
     if (s5.state && (s5.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t6) && ((s5 = Object.create(s5)).wrapped = true), this.elementProperties.set(t6, s5), !s5.noAccessor) {
-      const i7 = /* @__PURE__ */ Symbol(), h4 = this.getPropertyDescriptor(t6, i7, s5);
+      const i8 = /* @__PURE__ */ Symbol(), h4 = this.getPropertyDescriptor(t6, i8, s5);
       void 0 !== h4 && e2(this.prototype, t6, h4);
     }
   }
-  static getPropertyDescriptor(t6, s5, i7) {
+  static getPropertyDescriptor(t6, s5, i8) {
     const { get: e6, set: r6 } = h(this.prototype, t6) ?? { get() {
       return this[s5];
     }, set(t7) {
@@ -115,7 +115,7 @@ var y = class extends HTMLElement {
     } };
     return { get: e6, set(s6) {
       const h4 = e6?.call(this);
-      r6?.call(this, s6), this.requestUpdate(t6, h4, i7);
+      r6?.call(this, s6), this.requestUpdate(t6, h4, i8);
     }, configurable: true, enumerable: true };
   }
   static getPropertyOptions(t6) {
@@ -130,31 +130,31 @@ var y = class extends HTMLElement {
     if (this.hasOwnProperty(d("finalized"))) return;
     if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d("properties"))) {
       const t7 = this.properties, s5 = [...r2(t7), ...o2(t7)];
-      for (const i7 of s5) this.createProperty(i7, t7[i7]);
+      for (const i8 of s5) this.createProperty(i8, t7[i8]);
     }
     const t6 = this[Symbol.metadata];
     if (null !== t6) {
       const s5 = litPropertyMetadata.get(t6);
-      if (void 0 !== s5) for (const [t7, i7] of s5) this.elementProperties.set(t7, i7);
+      if (void 0 !== s5) for (const [t7, i8] of s5) this.elementProperties.set(t7, i8);
     }
     this._$Eh = /* @__PURE__ */ new Map();
     for (const [t7, s5] of this.elementProperties) {
-      const i7 = this._$Eu(t7, s5);
-      void 0 !== i7 && this._$Eh.set(i7, t7);
+      const i8 = this._$Eu(t7, s5);
+      void 0 !== i8 && this._$Eh.set(i8, t7);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
   static finalizeStyles(s5) {
-    const i7 = [];
+    const i8 = [];
     if (Array.isArray(s5)) {
       const e6 = new Set(s5.flat(1 / 0).reverse());
-      for (const s6 of e6) i7.unshift(c(s6));
-    } else void 0 !== s5 && i7.push(c(s5));
-    return i7;
+      for (const s6 of e6) i8.unshift(c(s6));
+    } else void 0 !== s5 && i8.push(c(s5));
+    return i8;
   }
   static _$Eu(t6, s5) {
-    const i7 = s5.attribute;
-    return false === i7 ? void 0 : "string" == typeof i7 ? i7 : "string" == typeof t6 ? t6.toLowerCase() : void 0;
+    const i8 = s5.attribute;
+    return false === i8 ? void 0 : "string" == typeof i8 ? i8 : "string" == typeof t6 ? t6.toLowerCase() : void 0;
   }
   constructor() {
     super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
@@ -170,7 +170,7 @@ var y = class extends HTMLElement {
   }
   _$E_() {
     const t6 = /* @__PURE__ */ new Map(), s5 = this.constructor.elementProperties;
-    for (const i7 of s5.keys()) this.hasOwnProperty(i7) && (t6.set(i7, this[i7]), delete this[i7]);
+    for (const i8 of s5.keys()) this.hasOwnProperty(i8) && (t6.set(i8, this[i8]), delete this[i8]);
     t6.size > 0 && (this._$Ep = t6);
   }
   createRenderRoot() {
@@ -185,35 +185,35 @@ var y = class extends HTMLElement {
   disconnectedCallback() {
     this._$EO?.forEach((t6) => t6.hostDisconnected?.());
   }
-  attributeChangedCallback(t6, s5, i7) {
-    this._$AK(t6, i7);
+  attributeChangedCallback(t6, s5, i8) {
+    this._$AK(t6, i8);
   }
   _$ET(t6, s5) {
-    const i7 = this.constructor.elementProperties.get(t6), e6 = this.constructor._$Eu(t6, i7);
-    if (void 0 !== e6 && true === i7.reflect) {
-      const h4 = (void 0 !== i7.converter?.toAttribute ? i7.converter : u).toAttribute(s5, i7.type);
+    const i8 = this.constructor.elementProperties.get(t6), e6 = this.constructor._$Eu(t6, i8);
+    if (void 0 !== e6 && true === i8.reflect) {
+      const h4 = (void 0 !== i8.converter?.toAttribute ? i8.converter : u).toAttribute(s5, i8.type);
       this._$Em = t6, null == h4 ? this.removeAttribute(e6) : this.setAttribute(e6, h4), this._$Em = null;
     }
   }
   _$AK(t6, s5) {
-    const i7 = this.constructor, e6 = i7._$Eh.get(t6);
+    const i8 = this.constructor, e6 = i8._$Eh.get(t6);
     if (void 0 !== e6 && this._$Em !== e6) {
-      const t7 = i7.getPropertyOptions(e6), h4 = "function" == typeof t7.converter ? { fromAttribute: t7.converter } : void 0 !== t7.converter?.fromAttribute ? t7.converter : u;
+      const t7 = i8.getPropertyOptions(e6), h4 = "function" == typeof t7.converter ? { fromAttribute: t7.converter } : void 0 !== t7.converter?.fromAttribute ? t7.converter : u;
       this._$Em = e6;
       const r6 = h4.fromAttribute(s5, t7.type);
       this[e6] = r6 ?? this._$Ej?.get(e6) ?? r6, this._$Em = null;
     }
   }
-  requestUpdate(t6, s5, i7, e6 = false, h4) {
+  requestUpdate(t6, s5, i8, e6 = false, h4) {
     if (void 0 !== t6) {
       const r6 = this.constructor;
-      if (false === e6 && (h4 = this[t6]), i7 ?? (i7 = r6.getPropertyOptions(t6)), !((i7.hasChanged ?? f)(h4, s5) || i7.useDefault && i7.reflect && h4 === this._$Ej?.get(t6) && !this.hasAttribute(r6._$Eu(t6, i7)))) return;
-      this.C(t6, s5, i7);
+      if (false === e6 && (h4 = this[t6]), i8 ?? (i8 = r6.getPropertyOptions(t6)), !((i8.hasChanged ?? f)(h4, s5) || i8.useDefault && i8.reflect && h4 === this._$Ej?.get(t6) && !this.hasAttribute(r6._$Eu(t6, i8)))) return;
+      this.C(t6, s5, i8);
     }
     false === this.isUpdatePending && (this._$ES = this._$EP());
   }
-  C(t6, s5, { useDefault: i7, reflect: e6, wrapped: h4 }, r6) {
-    i7 && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(t6) && (this._$Ej.set(t6, r6 ?? s5 ?? this[t6]), true !== h4 || void 0 !== r6) || (this._$AL.has(t6) || (this.hasUpdated || i7 || (s5 = void 0), this._$AL.set(t6, s5)), true === e6 && this._$Em !== t6 && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(t6));
+  C(t6, s5, { useDefault: i8, reflect: e6, wrapped: h4 }, r6) {
+    i8 && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(t6) && (this._$Ej.set(t6, r6 ?? s5 ?? this[t6]), true !== h4 || void 0 !== r6) || (this._$AL.has(t6) || (this.hasUpdated || i8 || (s5 = void 0), this._$AL.set(t6, s5)), true === e6 && this._$Em !== t6 && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(t6));
   }
   async _$EP() {
     this.isUpdatePending = true;
@@ -236,9 +236,9 @@ var y = class extends HTMLElement {
         this._$Ep = void 0;
       }
       const t7 = this.constructor.elementProperties;
-      if (t7.size > 0) for (const [s6, i7] of t7) {
-        const { wrapped: t8 } = i7, e6 = this[s6];
-        true !== t8 || this._$AL.has(s6) || void 0 === e6 || this.C(s6, void 0, i7, e6);
+      if (t7.size > 0) for (const [s6, i8] of t7) {
+        const { wrapped: t8 } = i8, e6 = this[s6];
+        true !== t8 || this._$AL.has(s6) || void 0 === e6 || this.C(s6, void 0, i8, e6);
       }
     }
     let t6 = false;
@@ -300,7 +300,7 @@ var p2 = RegExp(`>|${f2}(?:([^\\s"'>=/]+)(${f2}*=${f2}*(?:[^
 var g = /'/g;
 var $ = /"/g;
 var y2 = /^(?:script|style|textarea|title)$/i;
-var x = (t6) => (i7, ...s5) => ({ _$litType$: t6, strings: i7, values: s5 });
+var x = (t6) => (i8, ...s5) => ({ _$litType$: t6, strings: i8, values: s5 });
 var b2 = x(1);
 var w = x(2);
 var T = x(3);
@@ -308,44 +308,44 @@ var E = /* @__PURE__ */ Symbol.for("lit-noChange");
 var A = /* @__PURE__ */ Symbol.for("lit-nothing");
 var C = /* @__PURE__ */ new WeakMap();
 var P = l2.createTreeWalker(l2, 129);
-function V(t6, i7) {
+function V(t6, i8) {
   if (!u2(t6) || !t6.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return void 0 !== e3 ? e3.createHTML(i7) : i7;
+  return void 0 !== e3 ? e3.createHTML(i8) : i8;
 }
-var N = (t6, i7) => {
+var N = (t6, i8) => {
   const s5 = t6.length - 1, e6 = [];
-  let n5, l3 = 2 === i7 ? "<svg>" : 3 === i7 ? "<math>" : "", c5 = v;
-  for (let i8 = 0; i8 < s5; i8++) {
-    const s6 = t6[i8];
+  let n6, l3 = 2 === i8 ? "<svg>" : 3 === i8 ? "<math>" : "", c5 = v;
+  for (let i9 = 0; i9 < s5; i9++) {
+    const s6 = t6[i9];
     let a3, u5, d3 = -1, f3 = 0;
-    for (; f3 < s6.length && (c5.lastIndex = f3, u5 = c5.exec(s6), null !== u5); ) f3 = c5.lastIndex, c5 === v ? "!--" === u5[1] ? c5 = _ : void 0 !== u5[1] ? c5 = m : void 0 !== u5[2] ? (y2.test(u5[2]) && (n5 = RegExp("</" + u5[2], "g")), c5 = p2) : void 0 !== u5[3] && (c5 = p2) : c5 === p2 ? ">" === u5[0] ? (c5 = n5 ?? v, d3 = -1) : void 0 === u5[1] ? d3 = -2 : (d3 = c5.lastIndex - u5[2].length, a3 = u5[1], c5 = void 0 === u5[3] ? p2 : '"' === u5[3] ? $ : g) : c5 === $ || c5 === g ? c5 = p2 : c5 === _ || c5 === m ? c5 = v : (c5 = p2, n5 = void 0);
-    const x2 = c5 === p2 && t6[i8 + 1].startsWith("/>") ? " " : "";
-    l3 += c5 === v ? s6 + r3 : d3 >= 0 ? (e6.push(a3), s6.slice(0, d3) + h2 + s6.slice(d3) + o3 + x2) : s6 + o3 + (-2 === d3 ? i8 : x2);
+    for (; f3 < s6.length && (c5.lastIndex = f3, u5 = c5.exec(s6), null !== u5); ) f3 = c5.lastIndex, c5 === v ? "!--" === u5[1] ? c5 = _ : void 0 !== u5[1] ? c5 = m : void 0 !== u5[2] ? (y2.test(u5[2]) && (n6 = RegExp("</" + u5[2], "g")), c5 = p2) : void 0 !== u5[3] && (c5 = p2) : c5 === p2 ? ">" === u5[0] ? (c5 = n6 ?? v, d3 = -1) : void 0 === u5[1] ? d3 = -2 : (d3 = c5.lastIndex - u5[2].length, a3 = u5[1], c5 = void 0 === u5[3] ? p2 : '"' === u5[3] ? $ : g) : c5 === $ || c5 === g ? c5 = p2 : c5 === _ || c5 === m ? c5 = v : (c5 = p2, n6 = void 0);
+    const x2 = c5 === p2 && t6[i9 + 1].startsWith("/>") ? " " : "";
+    l3 += c5 === v ? s6 + r3 : d3 >= 0 ? (e6.push(a3), s6.slice(0, d3) + h2 + s6.slice(d3) + o3 + x2) : s6 + o3 + (-2 === d3 ? i9 : x2);
   }
-  return [V(t6, l3 + (t6[s5] || "<?>") + (2 === i7 ? "</svg>" : 3 === i7 ? "</math>" : "")), e6];
+  return [V(t6, l3 + (t6[s5] || "<?>") + (2 === i8 ? "</svg>" : 3 === i8 ? "</math>" : "")), e6];
 };
 var S2 = class _S {
-  constructor({ strings: t6, _$litType$: i7 }, e6) {
+  constructor({ strings: t6, _$litType$: i8 }, e6) {
     let r6;
     this.parts = [];
     let l3 = 0, a3 = 0;
-    const u5 = t6.length - 1, d3 = this.parts, [f3, v3] = N(t6, i7);
-    if (this.el = _S.createElement(f3, e6), P.currentNode = this.el.content, 2 === i7 || 3 === i7) {
+    const u5 = t6.length - 1, d3 = this.parts, [f3, v3] = N(t6, i8);
+    if (this.el = _S.createElement(f3, e6), P.currentNode = this.el.content, 2 === i8 || 3 === i8) {
       const t7 = this.el.content.firstChild;
       t7.replaceWith(...t7.childNodes);
     }
     for (; null !== (r6 = P.nextNode()) && d3.length < u5; ) {
       if (1 === r6.nodeType) {
         if (r6.hasAttributes()) for (const t7 of r6.getAttributeNames()) if (t7.endsWith(h2)) {
-          const i8 = v3[a3++], s5 = r6.getAttribute(t7).split(o3), e7 = /([.?@])?(.*)/.exec(i8);
+          const i9 = v3[a3++], s5 = r6.getAttribute(t7).split(o3), e7 = /([.?@])?(.*)/.exec(i9);
           d3.push({ type: 1, index: l3, name: e7[2], strings: s5, ctor: "." === e7[1] ? I : "?" === e7[1] ? L : "@" === e7[1] ? z : H }), r6.removeAttribute(t7);
         } else t7.startsWith(o3) && (d3.push({ type: 6, index: l3 }), r6.removeAttribute(t7));
         if (y2.test(r6.tagName)) {
-          const t7 = r6.textContent.split(o3), i8 = t7.length - 1;
-          if (i8 > 0) {
+          const t7 = r6.textContent.split(o3), i9 = t7.length - 1;
+          if (i9 > 0) {
             r6.textContent = s2 ? s2.emptyScript : "";
-            for (let s5 = 0; s5 < i8; s5++) r6.append(t7[s5], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
-            r6.append(t7[i8], c3());
+            for (let s5 = 0; s5 < i9; s5++) r6.append(t7[s5], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
+            r6.append(t7[i9], c3());
           }
         }
       } else if (8 === r6.nodeType) if (r6.data === n3) d3.push({ type: 2, index: l3 });
@@ -356,20 +356,20 @@ var S2 = class _S {
       l3++;
     }
   }
-  static createElement(t6, i7) {
+  static createElement(t6, i8) {
     const s5 = l2.createElement("template");
     return s5.innerHTML = t6, s5;
   }
 };
-function M(t6, i7, s5 = t6, e6) {
-  if (i7 === E) return i7;
+function M(t6, i8, s5 = t6, e6) {
+  if (i8 === E) return i8;
   let h4 = void 0 !== e6 ? s5._$Co?.[e6] : s5._$Cl;
-  const o6 = a2(i7) ? void 0 : i7._$litDirective$;
-  return h4?.constructor !== o6 && (h4?._$AO?.(false), void 0 === o6 ? h4 = void 0 : (h4 = new o6(t6), h4._$AT(t6, s5, e6)), void 0 !== e6 ? (s5._$Co ?? (s5._$Co = []))[e6] = h4 : s5._$Cl = h4), void 0 !== h4 && (i7 = M(t6, h4._$AS(t6, i7.values), h4, e6)), i7;
+  const o7 = a2(i8) ? void 0 : i8._$litDirective$;
+  return h4?.constructor !== o7 && (h4?._$AO?.(false), void 0 === o7 ? h4 = void 0 : (h4 = new o7(t6), h4._$AT(t6, s5, e6)), void 0 !== e6 ? (s5._$Co ?? (s5._$Co = []))[e6] = h4 : s5._$Cl = h4), void 0 !== h4 && (i8 = M(t6, h4._$AS(t6, i8.values), h4, e6)), i8;
 }
 var R = class {
-  constructor(t6, i7) {
-    this._$AV = [], this._$AN = void 0, this._$AD = t6, this._$AM = i7;
+  constructor(t6, i8) {
+    this._$AV = [], this._$AN = void 0, this._$AD = t6, this._$AM = i8;
   }
   get parentNode() {
     return this._$AM.parentNode;
@@ -378,34 +378,34 @@ var R = class {
     return this._$AM._$AU;
   }
   u(t6) {
-    const { el: { content: i7 }, parts: s5 } = this._$AD, e6 = (t6?.creationScope ?? l2).importNode(i7, true);
+    const { el: { content: i8 }, parts: s5 } = this._$AD, e6 = (t6?.creationScope ?? l2).importNode(i8, true);
     P.currentNode = e6;
-    let h4 = P.nextNode(), o6 = 0, n5 = 0, r6 = s5[0];
+    let h4 = P.nextNode(), o7 = 0, n6 = 0, r6 = s5[0];
     for (; void 0 !== r6; ) {
-      if (o6 === r6.index) {
-        let i8;
-        2 === r6.type ? i8 = new k(h4, h4.nextSibling, this, t6) : 1 === r6.type ? i8 = new r6.ctor(h4, r6.name, r6.strings, this, t6) : 6 === r6.type && (i8 = new Z(h4, this, t6)), this._$AV.push(i8), r6 = s5[++n5];
+      if (o7 === r6.index) {
+        let i9;
+        2 === r6.type ? i9 = new k(h4, h4.nextSibling, this, t6) : 1 === r6.type ? i9 = new r6.ctor(h4, r6.name, r6.strings, this, t6) : 6 === r6.type && (i9 = new Z(h4, this, t6)), this._$AV.push(i9), r6 = s5[++n6];
       }
-      o6 !== r6?.index && (h4 = P.nextNode(), o6++);
+      o7 !== r6?.index && (h4 = P.nextNode(), o7++);
     }
     return P.currentNode = l2, e6;
   }
   p(t6) {
-    let i7 = 0;
-    for (const s5 of this._$AV) void 0 !== s5 && (void 0 !== s5.strings ? (s5._$AI(t6, s5, i7), i7 += s5.strings.length - 2) : s5._$AI(t6[i7])), i7++;
+    let i8 = 0;
+    for (const s5 of this._$AV) void 0 !== s5 && (void 0 !== s5.strings ? (s5._$AI(t6, s5, i8), i8 += s5.strings.length - 2) : s5._$AI(t6[i8])), i8++;
   }
 };
 var k = class _k {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
-  constructor(t6, i7, s5, e6) {
-    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t6, this._$AB = i7, this._$AM = s5, this.options = e6, this._$Cv = e6?.isConnected ?? true;
+  constructor(t6, i8, s5, e6) {
+    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t6, this._$AB = i8, this._$AM = s5, this.options = e6, this._$Cv = e6?.isConnected ?? true;
   }
   get parentNode() {
     let t6 = this._$AA.parentNode;
-    const i7 = this._$AM;
-    return void 0 !== i7 && 11 === t6?.nodeType && (t6 = i7.parentNode), t6;
+    const i8 = this._$AM;
+    return void 0 !== i8 && 11 === t6?.nodeType && (t6 = i8.parentNode), t6;
   }
   get startNode() {
     return this._$AA;
@@ -413,8 +413,8 @@ var k = class _k {
   get endNode() {
     return this._$AB;
   }
-  _$AI(t6, i7 = this) {
-    t6 = M(this, t6, i7), a2(t6) ? t6 === A || null == t6 || "" === t6 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t6 !== this._$AH && t6 !== E && this._(t6) : void 0 !== t6._$litType$ ? this.$(t6) : void 0 !== t6.nodeType ? this.T(t6) : d2(t6) ? this.k(t6) : this._(t6);
+  _$AI(t6, i8 = this) {
+    t6 = M(this, t6, i8), a2(t6) ? t6 === A || null == t6 || "" === t6 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t6 !== this._$AH && t6 !== E && this._(t6) : void 0 !== t6._$litType$ ? this.$(t6) : void 0 !== t6.nodeType ? this.T(t6) : d2(t6) ? this.k(t6) : this._(t6);
   }
   O(t6) {
     return this._$AA.parentNode.insertBefore(t6, this._$AB);
@@ -426,23 +426,23 @@ var k = class _k {
     this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t6 : this.T(l2.createTextNode(t6)), this._$AH = t6;
   }
   $(t6) {
-    const { values: i7, _$litType$: s5 } = t6, e6 = "number" == typeof s5 ? this._$AC(t6) : (void 0 === s5.el && (s5.el = S2.createElement(V(s5.h, s5.h[0]), this.options)), s5);
-    if (this._$AH?._$AD === e6) this._$AH.p(i7);
+    const { values: i8, _$litType$: s5 } = t6, e6 = "number" == typeof s5 ? this._$AC(t6) : (void 0 === s5.el && (s5.el = S2.createElement(V(s5.h, s5.h[0]), this.options)), s5);
+    if (this._$AH?._$AD === e6) this._$AH.p(i8);
     else {
       const t7 = new R(e6, this), s6 = t7.u(this.options);
-      t7.p(i7), this.T(s6), this._$AH = t7;
+      t7.p(i8), this.T(s6), this._$AH = t7;
     }
   }
   _$AC(t6) {
-    let i7 = C.get(t6.strings);
-    return void 0 === i7 && C.set(t6.strings, i7 = new S2(t6)), i7;
+    let i8 = C.get(t6.strings);
+    return void 0 === i8 && C.set(t6.strings, i8 = new S2(t6)), i8;
   }
   k(t6) {
     u2(this._$AH) || (this._$AH = [], this._$AR());
-    const i7 = this._$AH;
+    const i8 = this._$AH;
     let s5, e6 = 0;
-    for (const h4 of t6) e6 === i7.length ? i7.push(s5 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s5 = i7[e6], s5._$AI(h4), e6++;
-    e6 < i7.length && (this._$AR(s5 && s5._$AB.nextSibling, e6), i7.length = e6);
+    for (const h4 of t6) e6 === i8.length ? i8.push(s5 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s5 = i8[e6], s5._$AI(h4), e6++;
+    e6 < i8.length && (this._$AR(s5 && s5._$AB.nextSibling, e6), i8.length = e6);
   }
   _$AR(t6 = this._$AA.nextSibling, s5) {
     for (this._$AP?.(false, true, s5); t6 !== this._$AB; ) {
@@ -461,19 +461,19 @@ var H = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(t6, i7, s5, e6, h4) {
-    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t6, this.name = i7, this._$AM = e6, this.options = h4, s5.length > 2 || "" !== s5[0] || "" !== s5[1] ? (this._$AH = Array(s5.length - 1).fill(new String()), this.strings = s5) : this._$AH = A;
+  constructor(t6, i8, s5, e6, h4) {
+    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t6, this.name = i8, this._$AM = e6, this.options = h4, s5.length > 2 || "" !== s5[0] || "" !== s5[1] ? (this._$AH = Array(s5.length - 1).fill(new String()), this.strings = s5) : this._$AH = A;
   }
-  _$AI(t6, i7 = this, s5, e6) {
+  _$AI(t6, i8 = this, s5, e6) {
     const h4 = this.strings;
-    let o6 = false;
-    if (void 0 === h4) t6 = M(this, t6, i7, 0), o6 = !a2(t6) || t6 !== this._$AH && t6 !== E, o6 && (this._$AH = t6);
+    let o7 = false;
+    if (void 0 === h4) t6 = M(this, t6, i8, 0), o7 = !a2(t6) || t6 !== this._$AH && t6 !== E, o7 && (this._$AH = t6);
     else {
       const e7 = t6;
-      let n5, r6;
-      for (t6 = h4[0], n5 = 0; n5 < h4.length - 1; n5++) r6 = M(this, e7[s5 + n5], i7, n5), r6 === E && (r6 = this._$AH[n5]), o6 || (o6 = !a2(r6) || r6 !== this._$AH[n5]), r6 === A ? t6 = A : t6 !== A && (t6 += (r6 ?? "") + h4[n5 + 1]), this._$AH[n5] = r6;
+      let n6, r6;
+      for (t6 = h4[0], n6 = 0; n6 < h4.length - 1; n6++) r6 = M(this, e7[s5 + n6], i8, n6), r6 === E && (r6 = this._$AH[n6]), o7 || (o7 = !a2(r6) || r6 !== this._$AH[n6]), r6 === A ? t6 = A : t6 !== A && (t6 += (r6 ?? "") + h4[n6 + 1]), this._$AH[n6] = r6;
     }
-    o6 && !e6 && this.j(t6);
+    o7 && !e6 && this.j(t6);
   }
   j(t6) {
     t6 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t6 ?? "");
@@ -496,11 +496,11 @@ var L = class extends H {
   }
 };
 var z = class extends H {
-  constructor(t6, i7, s5, e6, h4) {
-    super(t6, i7, s5, e6, h4), this.type = 5;
+  constructor(t6, i8, s5, e6, h4) {
+    super(t6, i8, s5, e6, h4), this.type = 5;
   }
-  _$AI(t6, i7 = this) {
-    if ((t6 = M(this, t6, i7, 0) ?? A) === E) return;
+  _$AI(t6, i8 = this) {
+    if ((t6 = M(this, t6, i8, 0) ?? A) === E) return;
     const s5 = this._$AH, e6 = t6 === A && s5 !== A || t6.capture !== s5.capture || t6.once !== s5.once || t6.passive !== s5.passive, h4 = t6 !== A && (s5 === A || e6);
     e6 && this.element.removeEventListener(this.name, this, s5), h4 && this.element.addEventListener(this.name, this, t6), this._$AH = t6;
   }
@@ -509,8 +509,8 @@ var z = class extends H {
   }
 };
 var Z = class {
-  constructor(t6, i7, s5) {
-    this.element = t6, this.type = 6, this._$AN = void 0, this._$AM = i7, this.options = s5;
+  constructor(t6, i8, s5) {
+    this.element = t6, this.type = 6, this._$AN = void 0, this._$AM = i8, this.options = s5;
   }
   get _$AU() {
     return this._$AM._$AU;
@@ -522,12 +522,12 @@ var Z = class {
 var j = { M: h2, P: o3, A: n3, C: 1, L: N, R, D: d2, V: M, I: k, H, N: L, U: z, B: I, F: Z };
 var B = t2.litHtmlPolyfillSupport;
 B?.(S2, k), (t2.litHtmlVersions ?? (t2.litHtmlVersions = [])).push("3.3.3");
-var D = (t6, i7, s5) => {
-  const e6 = s5?.renderBefore ?? i7;
+var D = (t6, i8, s5) => {
+  const e6 = s5?.renderBefore ?? i8;
   let h4 = e6._$litPart$;
   if (void 0 === h4) {
     const t7 = s5?.renderBefore ?? null;
-    e6._$litPart$ = h4 = new k(i7.insertBefore(c3(), t7), t7, void 0, s5 ?? {});
+    e6._$litPart$ = h4 = new k(i8.insertBefore(c3(), t7), t7, void 0, s5 ?? {});
   }
   return h4._$AI(t6), h4;
 };
@@ -563,8 +563,8 @@ o4?.({ LitElement: i4 });
 (s3.litElementVersions ?? (s3.litElementVersions = [])).push("4.2.2");
 
 // node_modules/@lit/reactive-element/decorators/custom-element.js
-var t3 = (t6) => (e6, o6) => {
-  void 0 !== o6 ? o6.addInitializer(() => {
+var t3 = (t6) => (e6, o7) => {
+  void 0 !== o7 ? o7.addInitializer(() => {
     customElements.define(t6, e6);
   }) : customElements.define(t6, e6);
 };
@@ -572,31 +572,31 @@ var t3 = (t6) => (e6, o6) => {
 // node_modules/@lit/reactive-element/decorators/property.js
 var o5 = { attribute: true, type: String, converter: u, reflect: false, hasChanged: f };
 var r4 = (t6 = o5, e6, r6) => {
-  const { kind: n5, metadata: i7 } = r6;
-  let s5 = globalThis.litPropertyMetadata.get(i7);
-  if (void 0 === s5 && globalThis.litPropertyMetadata.set(i7, s5 = /* @__PURE__ */ new Map()), "setter" === n5 && ((t6 = Object.create(t6)).wrapped = true), s5.set(r6.name, t6), "accessor" === n5) {
-    const { name: o6 } = r6;
+  const { kind: n6, metadata: i8 } = r6;
+  let s5 = globalThis.litPropertyMetadata.get(i8);
+  if (void 0 === s5 && globalThis.litPropertyMetadata.set(i8, s5 = /* @__PURE__ */ new Map()), "setter" === n6 && ((t6 = Object.create(t6)).wrapped = true), s5.set(r6.name, t6), "accessor" === n6) {
+    const { name: o7 } = r6;
     return { set(r7) {
-      const n6 = e6.get.call(this);
-      e6.set.call(this, r7), this.requestUpdate(o6, n6, t6, true, r7);
+      const n7 = e6.get.call(this);
+      e6.set.call(this, r7), this.requestUpdate(o7, n7, t6, true, r7);
     }, init(e7) {
-      return void 0 !== e7 && this.C(o6, void 0, t6, e7), e7;
+      return void 0 !== e7 && this.C(o7, void 0, t6, e7), e7;
     } };
   }
-  if ("setter" === n5) {
-    const { name: o6 } = r6;
+  if ("setter" === n6) {
+    const { name: o7 } = r6;
     return function(r7) {
-      const n6 = this[o6];
-      e6.call(this, r7), this.requestUpdate(o6, n6, t6, true, r7);
+      const n7 = this[o7];
+      e6.call(this, r7), this.requestUpdate(o7, n7, t6, true, r7);
     };
   }
-  throw Error("Unsupported decorator location: " + n5);
+  throw Error("Unsupported decorator location: " + n6);
 };
 function n4(t6) {
-  return (e6, o6) => "object" == typeof o6 ? r4(t6, e6, o6) : ((t7, e7, o7) => {
-    const r6 = e7.hasOwnProperty(o7);
-    return e7.constructor.createProperty(o7, t7), r6 ? Object.getOwnPropertyDescriptor(e7, o7) : void 0;
-  })(t6, e6, o6);
+  return (e6, o7) => "object" == typeof o7 ? r4(t6, e6, o7) : ((t7, e7, o8) => {
+    const r6 = e7.hasOwnProperty(o8);
+    return e7.constructor.createProperty(o8, t7), r6 ? Object.getOwnPropertyDescriptor(e7, o8) : void 0;
+  })(t6, e6, o7);
 }
 
 // node_modules/@lit/reactive-element/decorators/state.js
@@ -613,8 +613,8 @@ var i5 = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  _$AT(t6, e6, i7) {
-    this._$Ct = t6, this._$AM = e6, this._$Ci = i7;
+  _$AT(t6, e6, i8) {
+    this._$Ct = t6, this._$AM = e6, this._$Ci = i8;
   }
   _$AS(t6, e6) {
     return this.update(t6, e6);
@@ -626,35 +626,35 @@ var i5 = class {
 
 // node_modules/lit-html/directive-helpers.js
 var { I: t5 } = j;
-var i6 = (o6) => o6;
+var i6 = (o7) => o7;
 var s4 = () => document.createComment("");
-var v2 = (o6, n5, e6) => {
-  const l3 = o6._$AA.parentNode, d3 = void 0 === n5 ? o6._$AB : n5._$AA;
+var v2 = (o7, n6, e6) => {
+  const l3 = o7._$AA.parentNode, d3 = void 0 === n6 ? o7._$AB : n6._$AA;
   if (void 0 === e6) {
-    const i7 = l3.insertBefore(s4(), d3), n6 = l3.insertBefore(s4(), d3);
-    e6 = new t5(i7, n6, o6, o6.options);
+    const i8 = l3.insertBefore(s4(), d3), n7 = l3.insertBefore(s4(), d3);
+    e6 = new t5(i8, n7, o7, o7.options);
   } else {
-    const t6 = e6._$AB.nextSibling, n6 = e6._$AM, c5 = n6 !== o6;
+    const t6 = e6._$AB.nextSibling, n7 = e6._$AM, c5 = n7 !== o7;
     if (c5) {
       let t7;
-      e6._$AQ?.(o6), e6._$AM = o6, void 0 !== e6._$AP && (t7 = o6._$AU) !== n6._$AU && e6._$AP(t7);
+      e6._$AQ?.(o7), e6._$AM = o7, void 0 !== e6._$AP && (t7 = o7._$AU) !== n7._$AU && e6._$AP(t7);
     }
     if (t6 !== d3 || c5) {
-      let o7 = e6._$AA;
-      for (; o7 !== t6; ) {
-        const t7 = i6(o7).nextSibling;
-        i6(l3).insertBefore(o7, d3), o7 = t7;
+      let o8 = e6._$AA;
+      for (; o8 !== t6; ) {
+        const t7 = i6(o8).nextSibling;
+        i6(l3).insertBefore(o8, d3), o8 = t7;
       }
     }
   }
   return e6;
 };
-var u3 = (o6, t6, i7 = o6) => (o6._$AI(t6, i7), o6);
+var u3 = (o7, t6, i8 = o7) => (o7._$AI(t6, i8), o7);
 var m2 = {};
-var p3 = (o6, t6 = m2) => o6._$AH = t6;
-var M2 = (o6) => o6._$AH;
-var h3 = (o6) => {
-  o6._$AR(), o6._$AA.remove();
+var p3 = (o7, t6 = m2) => o7._$AH = t6;
+var M2 = (o7) => o7._$AH;
+var h3 = (o7) => {
+  o7._$AR(), o7._$AA.remove();
 };
 
 // node_modules/lit-html/directives/repeat.js
@@ -670,10 +670,10 @@ var c4 = e5(class extends i5 {
   dt(e6, s5, t6) {
     let r6;
     void 0 === t6 ? t6 = s5 : void 0 !== s5 && (r6 = s5);
-    const l3 = [], o6 = [];
-    let i7 = 0;
-    for (const s6 of e6) l3[i7] = r6 ? r6(s6, i7) : i7, o6[i7] = t6(s6, i7), i7++;
-    return { values: o6, keys: l3 };
+    const l3 = [], o7 = [];
+    let i8 = 0;
+    for (const s6 of e6) l3[i8] = r6 ? r6(s6, i8) : i8, o7[i8] = t6(s6, i8), i8++;
+    return { values: o7, keys: l3 };
   }
   render(e6, s5, t6) {
     return this.dt(e6, s5, t6).values;
@@ -710,9 +710,92 @@ var c4 = e5(class extends i5 {
   }
 });
 
+// node_modules/lit-html/directives/style-map.js
+var n5 = "important";
+var i7 = " !" + n5;
+var o6 = e5(class extends i5 {
+  constructor(t6) {
+    if (super(t6), t6.type !== t4.ATTRIBUTE || "style" !== t6.name || t6.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
+  }
+  render(t6) {
+    return Object.keys(t6).reduce((e6, r6) => {
+      const s5 = t6[r6];
+      return null == s5 ? e6 : e6 + `${r6 = r6.includes("-") ? r6 : r6.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, "-$&").toLowerCase()}:${s5};`;
+    }, "");
+  }
+  update(e6, [r6]) {
+    const { style: s5 } = e6.element;
+    if (void 0 === this.ft) return this.ft = new Set(Object.keys(r6)), this.render(r6);
+    for (const t6 of this.ft) null == r6[t6] && (this.ft.delete(t6), t6.includes("-") ? s5.removeProperty(t6) : s5[t6] = null);
+    for (const t6 in r6) {
+      const e7 = r6[t6];
+      if (null != e7) {
+        this.ft.add(t6);
+        const r7 = "string" == typeof e7 && e7.endsWith(i7);
+        t6.includes("-") || r7 ? s5.setProperty(t6, r7 ? e7.slice(0, -11) : e7, r7 ? n5 : "") : s5[t6] = e7;
+      }
+    }
+    return E;
+  }
+});
+
+// src/actions.ts
+var HOLD_MS = 500;
+var DOUBLE_TAP_MS = 250;
+function hasAction(action) {
+  return action !== void 0 && action.action !== "none";
+}
+function isTappable(config) {
+  return config.tap_action === void 0 || hasAction(config.tap_action) || hasAction(config.hold_action) || hasAction(config.double_tap_action);
+}
+var GestureDetector = class {
+  constructor(config, fire) {
+    this.config = config;
+    this.fire = fire;
+    this.held = false;
+  }
+  pointerDown(event) {
+    this.held = false;
+    clearTimeout(this.holdTimer);
+    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
+      this.holdTimer = setTimeout(() => {
+        this.held = true;
+        this.fire("hold");
+      }, HOLD_MS);
+    }
+  }
+  pointerUp() {
+    clearTimeout(this.holdTimer);
+  }
+  click() {
+    if (this.held) {
+      this.held = false;
+      return;
+    }
+    if (!hasAction(this.config()?.double_tap_action)) {
+      this.fire("tap");
+      return;
+    }
+    if (this.tapTimer !== void 0) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = void 0;
+      this.fire("double_tap");
+      return;
+    }
+    this.tapTimer = setTimeout(() => {
+      this.tapTimer = void 0;
+      this.fire("tap");
+    }, DOUBLE_TAP_MS);
+  }
+  dispose() {
+    clearTimeout(this.holdTimer);
+    clearTimeout(this.tapTimer);
+    this.tapTimer = void 0;
+  }
+};
+
 // src/const.ts
-var CARD_VERSION = "1.0.0";
-var DEFAULT_SCROLL_INDICATOR = "both";
+var CARD_VERSION = "2.0.0";
 var HOT_W = 300;
 var DEFAULT_IDLE_BELOW = 10;
 var DEFAULT_TOP_COUNT = 6;
@@ -770,8 +853,10 @@ function switchOf(hass, entity) {
   const pick = switches.length ? switches : main;
   return pick.length === 1 ? pick[0].entity_id : void 0;
 }
-function deviceName(hass, state) {
-  if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) return hass.formatEntityName(state, [{ type: "device" }]);
+function deviceName(hass, state, shared = false) {
+  if (hass.formatEntityName && hass.entities?.[state.entity_id]?.device_id) {
+    return hass.formatEntityName(state, shared ? [{ type: "device" }, { type: "entity" }] : [{ type: "device" }]);
+  }
   return String(state.attributes.friendly_name ?? state.entity_id);
 }
 function consumersOf(hass, config, name) {
@@ -788,16 +873,22 @@ function consumersOf(hass, config, name) {
       if (!items.has(found.entity)) items.set(found.entity, { entity: found.entity });
     }
   }
+  const shown = [...items.values()].filter((item) => !excluded.has(item.entity) && hass.states[item.entity]);
+  const perDevice = /* @__PURE__ */ new Map();
+  for (const item of shown) {
+    const device = hass.entities?.[item.entity]?.device_id;
+    if (device) perDevice.set(device, (perDevice.get(device) ?? 0) + 1);
+  }
   const consumers = [];
-  for (const item of items.values()) {
+  for (const item of shown) {
     const state = hass.states[item.entity];
-    if (excluded.has(item.entity) || !state) continue;
+    const device = hass.entities?.[item.entity]?.device_id;
     const area = areaOf(hass, item.entity);
     const areaName = area ? hass.areas?.[area]?.name ?? area : void 0;
     const washdata = washdataOf(hass, item.entity, item.washdata);
     consumers.push({
       entity: item.entity,
-      name: item.name || name(state),
+      name: item.name || name(state, !!device && perDevice.get(device) > 1),
       icon: item.icon,
       area,
       areaName,
@@ -839,7 +930,7 @@ function everyone(consumers) {
   return consumers.flatMap((c5) => [c5, ...c5.children ?? []]);
 }
 function rest(outer, inner) {
-  return outer.map((value, i7) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i7] ?? 0), 0)));
+  return outer.map((value, i8) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i8] ?? 0), 0)));
 }
 function hourStart(ms) {
   const date = new Date(ms);
@@ -856,7 +947,7 @@ function hourlyOf(rows) {
 function lastDay(hours, now, live) {
   const current = hourStart(now);
   const values = [];
-  for (let i7 = 23; i7 >= 1; i7--) values.push(hours.get(current - i7 * HOUR_MS) ?? 0);
+  for (let i8 = 23; i8 >= 1; i8--) values.push(hours.get(current - i8 * HOUR_MS) ?? 0);
   values.push(live ?? 0);
   return values;
 }
@@ -937,37 +1028,999 @@ function totalPower(consumers) {
   return consumers.reduce((sum, consumer) => sum + (consumer.power ?? 0), 0);
 }
 
-// src/fade.ts
-var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
-function validScrollIndicator(config) {
-  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
 }
-function scrollIndicator(config, fallback) {
-  return config.scroll_indicator ?? fallback;
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
 }
-function scrollIndicatorSchema(text) {
-  return [
-    {
-      name: "scroll_indicator",
-      selector: {
-        select: {
-          mode: "dropdown",
-          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
-        }
-      }
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+function listRowsField(held) {
+  return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
+}
+function interactionsSection() {
+  return {
+    type: "expandable",
+    name: "interactions",
+    flatten: true,
+    schema: [
+      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
+    ]
+  };
+}
+function shownField(offered, label) {
+  return {
+    name: "shown",
+    selector: { select: { multiple: true, mode: "list", options: offered.map((value) => ({ value, label: label(value) })) } }
+  };
+}
+var editorHelperStyle = /* @__PURE__ */ (() => i`
+    .editor-helper {
+        margin: 8px 0 24px;
+        padding: 0 16px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--secondary-text-color);
     }
+`)();
+var TYPING_MS = 350;
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+var Typing = class {
+  constructor(host, send) {
+    this.send = send;
+    host.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.now();
+    });
+  }
+  /** A change made: a typed one waits, any other goes now. */
+  changed(typed) {
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
+    else this.now();
+  }
+  now() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.send();
+  }
+};
+function itemRow(item, nested) {
+  return b2`<div class="editor-item ${item.open ? "open" : ""}">
+            <button class="editor-pick" aria-expanded=${item.open ? "true" : "false"} @click=${item.toggle}>
+                <span class="editor-icon"><ha-icon icon=${item.icon}></ha-icon></span>
+                <span class="editor-text"><b>${item.title}</b>${item.sub ? b2`<small>${item.sub}</small>` : A}</span>
+                ${nested ? A : b2`<ha-icon class="editor-chevron" icon="mdi:chevron-right"></ha-icon>`}
+            </button>
+            ${item.tools}
+        </div>
+        ${item.open ? b2`<div class="editor-item-form">${item.form()}</div>` : A}`;
+}
+function editorList(items, texts, add, options = {}) {
+  const nested = options.nested ?? false;
+  return b2`<div class="editor-list ${nested ? "nested" : ""}">
+        <div class="editor-heading">${texts.heading}<span>${items.length}</span></div>
+        ${items.length ? items.map((item) => itemRow(item, nested)) : b2`<div class="editor-none">${texts.none}</div>`}
+        <button class="editor-add" aria-expanded=${options.adding === void 0 ? A : String(options.adding)} @click=${add}>
+            <ha-icon icon=${options.adding ? "mdi:close" : "mdi:plus"}></ha-icon>${texts.add}
+        </button>
+        ${options.after ?? A}
+    </div>`;
+}
+var editorListStyle = /* @__PURE__ */ (() => i`
+    .editor-list {
+        margin: 16px 0;
+        --editor-panel: var(--secondary-background-color);
+    }
+    .editor-list.nested {
+        margin: 12px 0 4px;
+        --editor-panel: var(--card-background-color);
+    }
+    .editor-heading {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+    .editor-heading span,
+    .editor-none {
+        color: var(--secondary-text-color);
+        font-weight: 400;
+    }
+    .editor-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 8px;
+    }
+    .editor-item.open {
+        background: var(--editor-panel);
+        border-radius: 8px 8px 0 0;
+    }
+    .editor-pick,
+    .editor-act,
+    .editor-add {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    .editor-act:disabled {
+        cursor: default;
+        opacity: 0.35;
+    }
+    .editor-pick {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px;
+        text-align: left;
+        border-radius: 8px;
+    }
+    .editor-list.nested .editor-pick {
+        padding: 4px;
+    }
+    .editor-icon {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--editor-panel);
+        color: var(--state-icon-color);
+        --mdc-icon-size: 18px;
+        line-height: 0;
+    }
+    .editor-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .editor-text b {
+        font-weight: 500;
+    }
+    .editor-text b,
+    .editor-text small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .editor-text small {
+        color: var(--secondary-text-color);
+        font-size: 12px;
+    }
+    .editor-chevron {
+        flex: none;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+        transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+    }
+    .editor-item.open .editor-chevron {
+        transform: rotate(90deg);
+    }
+    .editor-act {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    .editor-item-form {
+        background: var(--editor-panel);
+        border-radius: 0 0 8px 8px;
+        padding: 4px 12px 12px;
+        margin-bottom: 6px;
+    }
+    .editor-list.nested .editor-item-form {
+        padding: 4px 8px;
+    }
+    .editor-add {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        color: var(--primary-color);
+        border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+        --mdc-icon-size: 18px;
+    }
+    @media (hover: hover) {
+        .editor-item:not(.open) .editor-pick:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+        .editor-pick:hover .editor-chevron {
+            color: var(--primary-text-color);
+        }
+        .editor-act:not(:disabled):hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            color: var(--primary-text-color);
+        }
+        .editor-add:hover {
+            border-color: var(--secondary-text-color);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .editor-chevron {
+            transition: none;
+        }
+    }
+`)();
+
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+var DEFAULT_LIST_ROWS = 4;
+var REMOVED_OPTIONS = ["height_mode", "max_height", "row_step", "scroll_indicator"];
+function removedOptions(config) {
+  return REMOVED_OPTIONS.filter((name) => name in config);
+}
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
+}
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validRows(config, minRows2) {
+  const rows = config.rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= minRows2;
+}
+function validHeight(config, minRows2) {
+  const height = config.height;
+  return height === void 0 || height === null || typeof height === "number" && height >= rowsHeight(minRows2);
+}
+function validListRows(config) {
+  const rows = config.list_rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= 1;
+}
+function layoutRows(config) {
+  return config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+}
+function wholeRows(height) {
+  return rowsHeight(rowsOf(height));
+}
+function listHeight(config) {
+  return (config.list_rows ?? DEFAULT_LIST_ROWS) * (ROW_PX + ROW_GAP_PX);
+}
+function ownHeight(config) {
+  if (typeof config.rows === "number") {
+    return rowsHeight(config.rows);
+  }
+  return typeof config.height === "number" ? config.height : void 0;
+}
+function gridRows(config) {
+  const height = ownHeight(config);
+  return height === void 0 ? void 0 : rowsOf(height);
+}
+function heightStyle(config, layout) {
+  if (layout === "grid" && typeof layoutRows(config) === "number") {
+    return "height: 100%";
+  }
+  const height = ownHeight(config);
+  return height === void 0 ? "" : `height: ${height}px`;
+}
+function cardSize(config, rest2 = 2) {
+  const set = layoutRows(config);
+  const held = typeof set === "number" ? rowsHeight(set) : ownHeight(config);
+  return Math.ceil((held ?? wholeRows(listHeight(config) + rest2 * (ROW_PX + ROW_GAP_PX))) / 50);
+}
+function filledHeights(rest2, list, most) {
+  const content = rest2 + Math.min(list, most);
+  const card = wholeRows(content - 0.01);
+  return list > most ? { card, list: most + card - content } : { card };
+}
+
+// src/localize/languages/en.json
+var en_default = {
+  common: {
+    name: "Power consumers card",
+    description: "What is drawing power, by room, with each consumer's draw now, its last 24 hours and the energy used",
+    title: "Power consumers",
+    invalid_configuration: "Invalid configuration",
+    removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+    invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
+    invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
+    invalid_list_rows: "Invalid list_rows. It must be a whole number of at least 1.",
+    invalid_layout: "Invalid layout. It must be full or line.",
+    invalid_chart_rows: "Invalid chart_rows. It must be 1, 2 or 3.",
+    consumers: "Consumers",
+    active: "{count} drawing",
+    home_share: "total {home}, of which these {share} %",
+    of_home: "{share} % of the total",
+    chart_consumers: "These consumers",
+    chart_home: "Total",
+    all: "All",
+    no_area: "No area",
+    no_consumers: "No power sensors match the card's settings.",
+    unavailable: "unavailable",
+    show_less: "Show fewer",
+    show_all: "Show all {count}",
+    idle_count: "{count} idle",
+    idle_total: "{power} in all",
+    toggle: "Turn {name} on or off",
+    running: "Running",
+    minutes_left: "{minutes} min left",
+    minutes_running: "running {minutes} min"
+  },
+  extras: {
+    devices: "Appliances",
+    baseline: "At night",
+    share: "Distribution",
+    alerts: "Worth a look",
+    devices_none: "No consumer has a running sensor.",
+    running_since: "Running, started {time}",
+    idle_since: "Stopped {time}",
+    no_history: "Not enough history yet.",
+    baseline_year: "the average draw at night, about {energy} a year",
+    share_needs_total: "Set the total consumption's power sensor in the card's settings.",
+    share_of: "{mine} of the total {home} in the last 24 hours",
+    others: "Others",
+    more_than_usual: "{percent} % more than usual",
+    less_than_usual: "{percent} % less than usual",
+    nothing_stands_out: "Nothing stands out."
+  },
+  editor: {
+    layout: "Layout",
+    layout_full: "Full",
+    layout_line: "Line",
+    title: "Title",
+    title_helper: "Left empty, the title shown is Power consumers. If a space is set as its content, the title is hidden. With no title and no icon the header shows only the draw now.",
+    icon: "Icon",
+    areas: "Areas",
+    areas_helper: "Every power sensor in these areas. New devices come along by themselves.",
+    consumers: "Consumers",
+    consumers_none: "Add an area or a consumer.",
+    consumers_helper: "The consumers come from the areas. Hide a meter that comes along from an area, such as an electricity meter's reader, so it isn't counted as a consumer.",
+    consumer_add: "Add a consumer from outside the areas",
+    consumer_edited: "edited",
+    consumer_single: "added on its own",
+    consumer_hidden: "hidden",
+    consumer_inside: "in the socket {name}",
+    consumer_hide: "Hide",
+    consumer_show: "Show",
+    consumer_remove: "Remove",
+    consumer_reset: "Back to defaults",
+    item_name: "Name",
+    item_name_default: "Default {name}",
+    item_name_helper: "Instead of the device's name",
+    item_icon: "Icon",
+    item_icon_helper: "Instead of the switch's or the sensor's icon",
+    item_switch: "Switch",
+    item_switch_helper: "What the row's toggle turns, when it isn't the device's own switch",
+    item_toggle: "Toggle",
+    item_toggle_helper: "Off keeps the row's toggle away, such as for a fridge",
+    item_always_on: "Always on",
+    item_always_on_helper: "Runs all the time by design, so the night-time draw leaves it out",
+    item_running: "Running sensor",
+    item_running_helper: "A binary sensor that is on while the appliance runs. Shown under Appliances.",
+    item_alerts: "Alerts",
+    item_alerts_helper: "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
+    item_washdata: "WashData appliance",
+    item_washdata_helper: "Shows the appliance's program, time left and progress on the row while it runs. Not needed when the power sensor is WashData's own.",
+    item_chart_max: "Line's top at least",
+    item_chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
+    item_inside: "Measured through a socket",
+    item_inside_helper: "The power sensor of the socket whose reading already holds this one's draw. The consumer shows under it, and its draw isn't counted twice.",
+    house_total: "Total consumption",
+    house_total_helper: "Such as an electricity meter reader's power sensor, to compare the consumers with",
+    idle_below: "A consumer is idle below",
+    idle_below_helper: "Idle consumers are grouped together and can be folded out of sight",
+    shown: "Details shown",
+    part_chart: "Chart of the last 24 hours",
+    part_rooms: "Rooms",
+    part_list: "The consumers' rows",
+    part_devices: "Appliances",
+    part_baseline: "Draw at night",
+    part_share: "Distribution",
+    part_alerts: "Worth a look",
+    chart_rows: "Chart's height",
+    chart_rows_1: "1 row",
+    chart_rows_2: "2 rows",
+    chart_rows_3: "3 rows",
+    rooms: "Rooms' style",
+    rooms_helper: "Choosing a room shows only its consumers",
+    rooms_pills: "Pills",
+    rooms_tiles: "Tiles",
+    show: "Rows shown",
+    show_all: "All",
+    show_top: "The largest",
+    show_fold: "Idle ones folded",
+    count: "How many",
+    sort: "Order",
+    sort_power: "By power now",
+    sort_fixed: "As set",
+    row_style: "Row graph",
+    row_style_bar: "The last 24 hours and the draw now",
+    row_style_blocks: "Hour blocks",
+    group_by_area: "Group by area",
+    toggles: "Toggles",
+    toggles_helper: "Each row's round icon turns the consumer's switch, when the card knows it",
+    chart_max: "Line's top at least",
+    chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
+    extras_position: "Where the extras go",
+    extras_position_below: "Below the rows",
+    extras_position_tabs: "In tabs",
+    default_tab: "Default view",
+    default_tab_helper: "The tab that is open when the card is opened",
+    default_tab_consumers: "Consumers",
+    default_tab_devices: "Appliances",
+    default_tab_baseline: "At night",
+    default_tab_share: "Distribution",
+    default_tab_alerts: "Worth a look",
+    baseline_always_on: "Count always-on consumers at night",
+    alert_types: "Worth a look shows",
+    alert_types_unavailable: "Consumers without a reading",
+    alert_types_more: "More than usual",
+    alert_types_less: "Less than usual",
+    list_rows: "Greatest height of the list, in rows",
+    list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
+    interactions: "Interactions",
+    tap_action: "Tap",
+    hold_action: "Hold",
+    double_tap_action: "Double tap"
+  }
+};
+
+// src/localize/languages/fi.json
+var fi_default = {
+  common: {
+    name: "S\xE4hk\xF6nkuluttajat-kortti",
+    description: "Mik\xE4 kuluttaa s\xE4hk\xF6\xE4 nyt, huoneittain, kunkin teho, viimeinen vuorokausi ja k\xE4ytetty energia",
+    title: "S\xE4hk\xF6nkuluttajat",
+    invalid_configuration: "Virheelliset asetukset",
+    removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. Lis\xE4tietoja README:n p\xE4ivitysosiosta.",
+    invalid_rows: "Virheellinen rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
+    invalid_height: "Virheellinen height. Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
+    invalid_list_rows: "Virheellinen list_rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n 1.",
+    invalid_layout: "Virheellinen layout. Sen on oltava full tai line.",
+    invalid_chart_rows: "Virheellinen chart_rows. Sen on oltava 1, 2 tai 3.",
+    consumers: "Kuluttajat",
+    active: "{count} k\xE4yt\xF6ss\xE4",
+    home_share: "yhteens\xE4 {home}, josta n\xE4m\xE4 {share} %",
+    of_home: "{share} % koko kulutuksesta",
+    chart_consumers: "N\xE4m\xE4 kuluttajat",
+    chart_home: "Yhteens\xE4",
+    all: "Kaikki",
+    no_area: "Ei aluetta",
+    no_consumers: "Kortin asetuksiin ei sovi yksik\xE4\xE4n tehoanturi.",
+    unavailable: "ei yhteytt\xE4",
+    show_less: "N\xE4yt\xE4 v\xE4hemm\xE4n",
+    show_all: "N\xE4yt\xE4 kaikki {count}",
+    idle_count: "{count} lep\xE4\xE4",
+    idle_total: "{power} yhteens\xE4",
+    toggle: "Kytke {name} p\xE4\xE4lle tai pois",
+    running: "K\xE4ynniss\xE4",
+    minutes_left: "{minutes} min j\xE4ljell\xE4",
+    minutes_running: "k\xE4ynyt {minutes} min"
+  },
+  extras: {
+    devices: "Laitteet",
+    baseline: "Y\xF6ll\xE4",
+    share: "Jakauma",
+    alerts: "Huomioitavaa",
+    devices_none: "Yhdell\xE4k\xE4\xE4n kuluttajalla ei ole k\xE4yntianturia.",
+    running_since: "K\xE4ynniss\xE4, alkoi {time}",
+    idle_since: "Pys\xE4htyi {time}",
+    no_history: "Historiaa ei ole viel\xE4 tarpeeksi.",
+    baseline_year: "keskikulutus y\xF6aikaan, noin {energy} vuodessa",
+    share_needs_total: "Aseta kokonaistehoanturi kortin asetuksista.",
+    share_of: "{mine} kaikesta kulutuksesta {home} viimeisen vuorokauden aikana",
+    others: "Muut",
+    more_than_usual: "{percent} % tavallista enemm\xE4n",
+    less_than_usual: "{percent} % tavallista v\xE4hemm\xE4n",
+    nothing_stands_out: "Ei mit\xE4\xE4n tavallisesta poikkeavaa."
+  },
+  editor: {
+    layout: "Asettelu",
+    layout_full: "T\xE4ysi",
+    layout_line: "Rivi",
+    title: "Otsikko",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n S\xE4hk\xF6nkuluttajat. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta otsikkorivill\xE4 n\xE4kyy vain kulutus nyt.",
+    icon: "Kuvake",
+    areas: "Alueet",
+    areas_helper: "Kaikki n\xE4iden alueiden tehoanturit. Uudet laitteet tulevat mukaan itsest\xE4\xE4n.",
+    consumers: "Kuluttajat",
+    consumers_none: "Lis\xE4\xE4 alue tai kuluttaja.",
+    consumers_helper: "Kuluttajat l\xF6ytyv\xE4t alueilta. Piilota alueelta tullut mittari, esimerkiksi s\xE4hk\xF6mittarin lukija, ettei sit\xE4 lasketa kuluttajaksi.",
+    consumer_add: "Lis\xE4\xE4 kuluttaja alueiden ulkopuolelta",
+    consumer_edited: "muokattu",
+    consumer_single: "lis\xE4tty erikseen",
+    consumer_hidden: "piilotettu",
+    consumer_inside: "pistorasiassa {name}",
+    consumer_hide: "Piilota",
+    consumer_show: "N\xE4yt\xE4",
+    consumer_remove: "Poista",
+    consumer_reset: "Palauta oletuksiin",
+    item_name: "Nimi",
+    item_name_default: "Oletus {name}",
+    item_name_helper: "Laitteen nimen sijaan",
+    item_icon: "Kuvake",
+    item_icon_helper: "Kytkimen tai anturin kuvakkeen sijaan",
+    item_switch: "Kytkin",
+    item_switch_helper: "Mit\xE4 rivin kytkin ohjaa, jos se ei ole laitteen oma kytkin",
+    item_toggle: "Kytkin n\xE4kyviss\xE4",
+    item_toggle_helper: "Pois p\xE4\xE4lt\xE4 piilottaa rivin kytkimen, esimerkiksi j\xE4\xE4kaapilta",
+    item_always_on: "Aina p\xE4\xE4ll\xE4",
+    item_always_on_helper: "K\xE4y tarkoituksella koko ajan, joten y\xF6kulutus ei laske sit\xE4 mukaan",
+    item_running: "K\xE4yntianturi",
+    item_running_helper: "Bin\xE4\xE4rianturi, joka on p\xE4\xE4ll\xE4 laitteen k\xE4ydess\xE4. N\xE4kyy Laitteet-osiossa.",
+    item_alerts: "Huomiot",
+    item_alerts_helper: "Pois p\xE4\xE4lt\xE4 j\xE4tt\xE4\xE4 kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei k\xE4ytet\xE4 joka p\xE4iv\xE4",
+    item_washdata: "WashData-laite",
+    item_washdata_helper: "N\xE4ytt\xE4\xE4 laitteen k\xE4ydess\xE4 sen ohjelman, j\xE4ljell\xE4 olevan ajan ja edistymisen rivill\xE4. Ei tarvita, kun tehoanturi on WashDatan oma.",
+    item_chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
+    item_chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
+    item_inside: "Mitattu pistorasian kautta",
+    item_inside_helper: "Pistorasian tehoanturi, jonka mittaukseen t\xE4m\xE4n kulutus jo sis\xE4ltyy. Kuluttaja n\xE4kyy sen alla, eik\xE4 sen kulutusta lasketa kahteen kertaan.",
+    house_total: "Kokonaiskulutus",
+    house_total_helper: "Esimerkiksi s\xE4hk\xF6mittarin lukijan tehoanturi, johon kuluttajia verrataan",
+    idle_below: "Kohde lep\xE4\xE4, kun teho alle",
+    idle_below_helper: "Lep\xE4\xE4v\xE4t laitteet ryhmitell\xE4\xE4n yhteen ja ne voidaan taittaa pois n\xE4kyvist\xE4",
+    shown: "N\xE4ytett\xE4v\xE4t tiedot",
+    part_chart: "Viimeisen vuorokauden kaavio",
+    part_rooms: "Huoneet",
+    part_list: "Kuluttajien rivit",
+    part_devices: "Laitteet",
+    part_baseline: "Y\xF6kulutus",
+    part_share: "Jakauma",
+    part_alerts: "Huomioitavaa",
+    chart_rows: "Kaavion korkeus",
+    chart_rows_1: "1 rivi",
+    chart_rows_2: "2 rivi\xE4",
+    chart_rows_3: "3 rivi\xE4",
+    rooms: "Huoneiden tyyli",
+    rooms_helper: "Huoneen valinta n\xE4ytt\xE4\xE4 vain sen kuluttajat",
+    rooms_pills: "Painikkeet",
+    rooms_tiles: "Laatat",
+    show: "N\xE4ytett\xE4v\xE4t rivit",
+    show_all: "Kaikki",
+    show_top: "Suurimmat",
+    show_fold: "Lep\xE4\xE4v\xE4t taitettuina",
+    count: "Montako",
+    sort: "J\xE4rjestys",
+    sort_power: "Tehon mukaan",
+    sort_fixed: "Asetusten mukaan",
+    row_style: "Rivin kuvaaja",
+    row_style_bar: "Viimeinen vuorokausi ja teho nyt",
+    row_style_blocks: "Tuntiruudut",
+    group_by_area: "Ryhmittele alueittain",
+    toggles: "Kytkimet",
+    toggles_helper: "Rivin py\xF6re\xE4 kuvake kytkee kuluttajan p\xE4\xE4lle ja pois, kun kortti tuntee sen kytkimen",
+    chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
+    chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
+    extras_position: "Lis\xE4tietojen paikka",
+    extras_position_below: "Rivien alla",
+    extras_position_tabs: "V\xE4lilehdill\xE4",
+    default_tab: "Oletusn\xE4kym\xE4",
+    default_tab_helper: "V\xE4lilehti, joka on auki, kun kortti avataan",
+    default_tab_consumers: "Kuluttajat",
+    default_tab_devices: "Laitteet",
+    default_tab_baseline: "Y\xF6ll\xE4",
+    default_tab_share: "Jakauma",
+    default_tab_alerts: "Huomioitavaa",
+    baseline_always_on: "Laske aina p\xE4\xE4ll\xE4 olevat y\xF6kulutukseen",
+    alert_types: "Huomioitavaa n\xE4ytt\xE4\xE4",
+    alert_types_unavailable: "Kuluttajat ilman lukemaa",
+    alert_types_more: "Tavallista enemm\xE4n",
+    alert_types_less: "Tavallista v\xE4hemm\xE4n",
+    list_rows: "Listan suurin korkeus rivein\xE4",
+    list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi lista vierii.",
+    interactions: "Toiminnot",
+    tap_action: "Napautus",
+    hold_action: "Pitk\xE4 painallus",
+    double_tap_action: "Kaksoisnapautus"
+  }
+};
+
+// src/localize/localize.ts
+var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
+var LANGUAGES = Object.fromEntries(
+  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
+);
+var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
+function translate(language, key) {
+  for (const code of languageCodes(language)) {
+    const text = read(LANGUAGES[code], key);
+    if (text !== void 0) {
+      return text;
+    }
+  }
+  return read(LANGUAGES.en, key) ?? key;
+}
+function languageCodes(language) {
+  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
+  const base = tag.split("-")[0];
+  return tag === base ? [base] : [tag, base];
+}
+function read(table, key) {
+  let value = table;
+  for (const part of key.split(".")) {
+    if (value === null || typeof value !== "object") {
+      return void 0;
+    }
+    value = value[part];
+  }
+  return typeof value === "string" ? value : void 0;
+}
+function browserLanguage() {
+  return document.documentElement.lang || navigator.language || "en";
+}
+
+// src/types.ts
+var EXTRAS = ["share", "baseline", "alerts", "devices"];
+
+// src/editor.ts
+var POWER = { domain: "sensor", device_class: "power" };
+var LAYOUTS = ["full", "line"];
+var PARTS = ["chart", "rooms", "list", ...EXTRAS];
+var ITEM_SCHEMA = [
+  { name: "name", selector: { text: {} } },
+  { name: "icon", selector: { icon: {} } },
+  { name: "inside", selector: { entity: { filter: POWER } } },
+  { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
+  { name: "toggle", selector: { boolean: {} } },
+  { name: "switch", selector: { entity: { filter: { domain: ["switch", "light"] } } } },
+  { name: "always_on", selector: { boolean: {} } },
+  { name: "alerts", selector: { boolean: {} } },
+  { name: "running", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+  { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } }
+];
+function topSchema(text) {
+  return [
+    layoutField(LAYOUTS, text),
+    { name: "title", selector: { text: {} } },
+    { name: "icon", selector: { icon: {} } },
+    { name: "areas", selector: { area: { multiple: true, entity: POWER } } }
   ];
 }
-function scrollIndicatorData(config, fallback) {
-  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
+function restSchema(config, shown, text) {
+  const full = config.layout !== "line";
+  const has = (part) => full && shown.includes(part);
+  const extras = EXTRAS.filter(has);
+  const tabs = extras.length > 0 && config.extras_position === "tabs";
+  const number = (name, options) => ({ name, selector: { number: { mode: "box", ...options } } });
+  return [
+    { name: "house_total", selector: { entity: { filter: POWER } } },
+    number("idle_below", { min: 0, unit_of_measurement: "W" }),
+    ...full ? [shownField(PARTS, (part) => text(`editor.part_${part}`))] : [],
+    ...has("chart") ? [dropdown("chart_rows", ["1", "2", "3"], text)] : [],
+    ...has("rooms") ? [dropdown("rooms", ["pills", "tiles"], text)] : [],
+    ...has("list") ? [
+      dropdown("show", ["all", "top", "fold"], text),
+      ...config.show === "top" ? [number("count", { min: 1, max: 50 })] : [],
+      dropdown("sort", ["power", "fixed"], text),
+      dropdown("row_style", ["bar", "blocks"], text),
+      { name: "group_by_area", selector: { boolean: {} } },
+      { name: "toggles", selector: { boolean: {} } },
+      number("chart_max", { min: 1, unit_of_measurement: "W" })
+    ] : [],
+    ...extras.length ? [dropdown("extras_position", ["below", "tabs"], text)] : [],
+    ...tabs ? [dropdown("default_tab", [...has("list") ? ["consumers"] : [], ...extras], text)] : [],
+    ...has("baseline") ? [{ name: "baseline_always_on", selector: { boolean: {} } }] : [],
+    ...has("alerts") ? [
+      {
+        name: "alert_types",
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            options: ["unavailable", "more", "less"].map((value) => ({
+              value,
+              label: text(`editor.alert_types_${value}`)
+            }))
+          }
+        }
+      }
+    ] : [],
+    ...full ? listRowsField(heightStyle(config, "grid") !== "") : [],
+    interactionsSection()
+  ];
 }
-function tidyScrollIndicator(config, fallback) {
-  const tidied = { ...config };
-  if (scrollIndicator(tidied, fallback) === fallback) {
-    delete tidied.scroll_indicator;
+var DEFAULTS = {
+  layout: "full",
+  show: "all",
+  sort: "power",
+  row_style: "bar",
+  extras_position: "below",
+  chart_rows: "1",
+  count: DEFAULT_TOP_COUNT,
+  idle_below: DEFAULT_IDLE_BELOW
+};
+function shownParts(config) {
+  const on = {
+    chart: Boolean(config.chart),
+    rooms: (config.rooms ?? "none") !== "none",
+    list: config.show !== "none",
+    ...Object.fromEntries(EXTRAS.map((extra) => [extra, (config.extras ?? []).includes(extra)]))
+  };
+  return PARTS.filter((part) => on[part]);
+}
+function keptFrom(data, kept) {
+  const shown = data.shown;
+  if (!Array.isArray(shown) || data.layout === "line") return kept;
+  return {
+    ...kept,
+    ...shown.includes("rooms") ? {} : { rooms: data.rooms },
+    ...shown.includes("list") ? {} : { show: data.show, count: data.count }
+  };
+}
+function formData(config, kept = {}) {
+  const rest2 = { ...config };
+  delete rest2.entities;
+  delete rest2.exclude;
+  return {
+    ...DEFAULTS,
+    ...rest2,
+    show: config.show === "none" ? kept.show ?? "all" : config.show ?? "all",
+    ...config.show === "none" && kept.count !== void 0 ? { count: kept.count } : {},
+    rooms: (config.rooms ?? "none") === "none" ? kept.rooms ?? "pills" : config.rooms,
+    chart_rows: String(config.chart_rows ?? 1),
+    default_tab: config.default_tab ?? "consumers",
+    shown: shownParts(config)
+  };
+}
+function configFromForm(data, before) {
+  const { shown, ...rest2 } = data;
+  const config = { ...rest2, entities: before.entities, exclude: before.exclude };
+  if (Array.isArray(shown) && config.layout !== "line") {
+    const ticked = shown;
+    config.chart = ticked.includes("chart");
+    config.rooms = ticked.includes("rooms") ? config.rooms : "none";
+    config.show = ticked.includes("list") ? config.show : "none";
+    config.extras = EXTRAS.filter((extra) => ticked.includes(extra));
+  } else {
+    config.rooms = before.rooms;
+    config.show = before.show;
   }
-  return tidied;
+  config.chart_rows = Number(config.chart_rows);
+  for (const [key, value] of Object.entries(DEFAULTS)) if (config[key] === value || config[key] === Number(value)) delete config[key];
+  if (config.rooms === "none" || config.rooms === void 0) delete config.rooms;
+  if (config.show === "all") delete config.show;
+  if (config.show !== "top") delete config.count;
+  if (config.default_tab === "consumers" || config.extras_position !== "tabs") delete config.default_tab;
+  if (config.alert_types?.length === 3) delete config.alert_types;
+  for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
+  const empty = (value) => value === void 0 || value === null || value === "" || Array.isArray(value) && value.length === 0;
+  for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max", "icon", "list_rows"]) {
+    if (empty(config[key])) delete config[key];
+  }
+  if (!config.title) delete config.title;
+  return config;
 }
+function tidyItem(item) {
+  const defaults = { toggle: true, always_on: false, alerts: true };
+  const kept = Object.fromEntries(
+    Object.entries(item).filter(([key, value]) => value !== void 0 && value !== null && value !== "" && defaults[key] !== value)
+  );
+  return Object.keys(kept).length === 1 ? kept.entity : kept;
+}
+var PowerConsumersCardEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.config = { type: "custom:power-consumers-card" };
+    this.adding = false;
+    this.typing = new Typing(this, () => this.send());
+    this.kept = {};
+  }
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  render() {
+    if (!this.hass) return A;
+    const text = (key) => this.text(key);
+    const data = formData(this.config, this.kept);
+    const form = (schema) => b2`<ha-form
+                .hass=${this.hass}
+                .data=${data}
+                .schema=${schema}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => helperOf(text, entry.name)}
+                @value-changed=${this.valueChanged}
+            ></ha-form>`;
+    return b2`${form(topSchema(text))} ${this.consumers()}
+            <p class="editor-helper">${this.text("editor.consumers_helper")}</p>
+            ${form(restSchema(this.config, shownParts(this.config), text))}`;
+  }
+  get items() {
+    return (this.config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry);
+  }
+  /**
+   * Every consumer the card finds, hidden ones in their place, each opening its own settings under it. Settings are
+   * written for a consumer only once one differs from its default, so an area still brings its new devices by itself.
+   */
+  consumers() {
+    const hass = this.hass;
+    const config = this.config;
+    const items = this.items;
+    const hidden = new Set(config.exclude ?? []);
+    const name = (state, shared) => deviceName(hass, state, shared);
+    const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
+    const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c5) => c5.entity);
+    const fromAreas = new Set(areaOrder);
+    const all = [
+      ...areaOrder.map((entity) => found.find((c5) => c5.entity === entity)).filter(Boolean),
+      ...found.filter((c5) => !fromAreas.has(c5.entity))
+    ];
+    const nested = new Set(found.flatMap((c5) => c5.children?.map((child) => child.entity) ?? []));
+    const row = (c5) => {
+      const item = items.find((i8) => i8.entity === c5.entity);
+      const single = !fromAreas.has(c5.entity);
+      const off = hidden.has(c5.entity);
+      const edited = item && Object.keys(item).length > 1;
+      const where = c5.inside && nested.has(c5.entity) ? this.format("editor.consumer_inside", { name: all.find((o7) => o7.entity === c5.inside)?.name ?? c5.inside }) : c5.areaName;
+      const watts2 = c5.power === null ? this.text("common.unavailable") : `${Math.round(c5.power * 10) / 10} W`;
+      const sub = off ? this.text("editor.consumer_hidden") : [watts2, where, edited ? this.text("editor.consumer_edited") : "", single ? this.text("editor.consumer_single") : ""].filter(Boolean).join(" \xB7 ");
+      const open = this.open === c5.entity && !off;
+      const label = this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide");
+      return {
+        icon: c5.icon ?? hass.states[c5.switch ?? c5.entity]?.attributes.icon ?? "mdi:flash",
+        title: c5.name,
+        sub,
+        open,
+        toggle: () => this.open = open || off ? void 0 : c5.entity,
+        tools: b2`<button
+                    class="editor-act"
+                    title=${label}
+                    aria-label=${label}
+                    @click=${() => single ? this.removeConsumer(c5.entity) : this.hide(c5.entity, !off)}
+                >
+                    <ha-icon icon=${single ? "mdi:delete-outline" : off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>
+                </button>`,
+        form: () => this.itemForm(c5.entity, item, c5.name, single)
+      };
+    };
+    const adding = this.adding ? b2`<ha-form
+                  class="add"
+                  .hass=${hass}
+                  .data=${{}}
+                  .schema=${[{ name: "add", selector: { entity: { filter: POWER } } }]}
+                  .computeLabel=${() => this.text("editor.consumer_add")}
+                  @value-changed=${(event) => this.add(event.detail.value.add)}
+              ></ha-form>` : A;
+    return editorList(
+      all.map(row),
+      { heading: this.text("editor.consumers"), none: this.text("editor.consumers_none"), add: this.text("editor.consumer_add") },
+      () => this.adding = !this.adding,
+      { adding: this.adding, after: adding }
+    );
+  }
+  /** A consumer's settings, its switches shown at their defaults when not set. */
+  itemForm(entity, item, shown, single) {
+    return b2`<ha-form
+                .hass=${this.hass}
+                .data=${{ toggle: true, alerts: true, always_on: false, ...item }}
+                .schema=${ITEM_SCHEMA}
+                .computeLabel=${(entry) => this.text(`editor.item_${entry.name}`)}
+                .computeHelper=${(entry) => entry.name === "name" && !item?.name ? this.format("editor.item_name_default", { name: shown }) : helperOf((key) => this.text(key), `item_${entry.name}`)}
+                @value-changed=${(event) => this.setItem({ ...event.detail.value, entity }, item)}
+            ></ha-form>
+            ${item && Object.keys(item).length > 1 ? b2`<button class="reset" @click=${() => this.setItem({ entity }, item, !single)}>
+                          <ha-icon icon="mdi:restore"></ha-icon>${this.text("editor.consumer_reset")}
+                      </button>` : A}`;
+  }
+  /** Writes a consumer's settings in its place, or with `drop` takes its entry out, as an area brings it anyway. */
+  setItem(item, before, drop = false) {
+    const entries = [...this.config.entities ?? []];
+    const at = entries.findIndex((entry) => (typeof entry === "string" ? entry : entry.entity) === item.entity);
+    const { entity, ...settings } = item;
+    const tidy = tidyItem({ entity, ...settings });
+    if (drop) entries.splice(at, 1);
+    else if (at >= 0) entries[at] = tidy;
+    else entries.push(tidy);
+    this.commit({ ...this.config, entities: entries }, typedOnly(item, before, ["name", "chart_max"]));
+  }
+  hide(entity, hide) {
+    const exclude = (this.config.exclude ?? []).filter((e6) => e6 !== entity);
+    if (this.open === entity) this.open = void 0;
+    this.commit({ ...this.config, exclude: hide ? [...exclude, entity] : exclude });
+  }
+  removeConsumer(entity) {
+    const entities = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== entity);
+    if (this.open === entity) this.open = void 0;
+    this.commit({ ...this.config, entities, exclude: (this.config.exclude ?? []).filter((e6) => e6 !== entity) });
+  }
+  add(entity) {
+    if (!entity) return;
+    this.adding = false;
+    const known = this.items.some((item) => item.entity === entity);
+    this.commit({ ...this.config, entities: known ? this.config.entities : [...this.config.entities ?? [], entity] });
+  }
+  valueChanged(event) {
+    this.kept = keptFrom(event.detail.value, this.kept);
+    const config = configFromForm(event.detail.value, this.config);
+    this.commit(
+      { ...config, type: this.config.type },
+      typedOnly(config, this.config, ["title", "idle_below", "count", "chart_max", "list_rows"])
+    );
+  }
+  commit(config, typed = false) {
+    const tidy = { ...config };
+    for (const key of ["entities", "exclude"]) if (!tidy[key]?.length) delete tidy[key];
+    this.config = tidy;
+    this.typing.changed(typed);
+  }
+  send() {
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
+  }
+  format(key, values) {
+    return Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), this.text(key));
+  }
+  text(key) {
+    return translate(this.language(), key);
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+};
+PowerConsumersCardEditor.styles = [
+  editorListStyle,
+  editorHelperStyle,
+  i`
+            .add {
+                display: block;
+                margin-top: 8px;
+            }
+            .reset {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                margin-top: 8px;
+                padding: 6px 12px;
+                font: inherit;
+                border-radius: 999px;
+                background: none;
+                color: var(--primary-text-color);
+                border: 1px solid var(--divider-color);
+                cursor: pointer;
+                --mdc-icon-size: 18px;
+            }
+            @media (hover: hover) {
+                .reset:hover {
+                    border-color: var(--secondary-text-color);
+                }
+            }
+        `
+];
+__decorateClass([
+  n4({ attribute: false })
+], PowerConsumersCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCardEditor.prototype, "open", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCardEditor.prototype, "adding", 2);
+PowerConsumersCardEditor = __decorateClass([
+  t3("power-consumers-card-editor")
+], PowerConsumersCardEditor);
+
+// src/fade.ts
 var fadeStyles = i`
     .fades {
         --fade-length: min(24px, 25%);
@@ -975,27 +2028,46 @@ var fadeStyles = i`
     }
 
     .fade-top {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+            ),
+            linear-gradient(#000, #000);
     }
 
     .fade-bottom {
-        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px)), linear-gradient(#000, #000);
     }
 
     .fade-top.fade-bottom {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
-            #000 calc(100% - var(--fade-length, 24px)),
-            transparent
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+                #000 calc(100% - var(--fade-length, 24px)),
+                transparent
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    /*
+     * The fade stops short of the part's own scrollbar, which a second layer keeps whole. --look-bar is what the bar
+     * takes, from look.ts, and nothing in a card without it.
+     */
+    .fade-top,
+    .fade-bottom {
+        mask-size:
+            calc(100% - var(--look-bar, 0px)) 100%,
+            var(--look-bar, 0px) 100%;
+        mask-position:
+            0 0,
+            100% 0;
+        mask-repeat: no-repeat;
     }
 
     /* Over the card's own scrollbar style, whatever its selector. */
@@ -1077,865 +2149,384 @@ var ScrollFade = class {
   }
 };
 
-// src/localize/languages/en.json
-var en_default = {
-  common: {
-    name: "Power consumers card",
-    description: "What is drawing power, by room, with each consumer's draw now, its last 24 hours and the energy used",
-    title: "Power consumers",
-    invalid_configuration: "Invalid configuration",
-    invalid_height: "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
-    invalid_row_step: "Invalid rounding. row_step must be full or half.",
-    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
-    consumers: "Consumers",
-    active: "{count} drawing",
-    home_share: "total {home}, of which these {share} %",
-    chart_consumers: "These consumers",
-    chart_home: "Total consumption",
-    all: "All",
-    no_area: "No area",
-    no_consumers: "No power sensors match the card's settings.",
-    unavailable: "unavailable",
-    show_less: "Show fewer",
-    show_all: "Show all {count}",
-    idle_count: "{count} idle",
-    idle_total: "{power} in all",
-    toggle: "Turn {name} on or off",
-    running: "Running",
-    minutes_left: "{minutes} min left",
-    minutes_running: "running {minutes} min"
-  },
-  extras: {
-    devices: "Appliances",
-    baseline: "At night",
-    share: "Distribution",
-    alerts: "Worth a look",
-    devices_none: "No consumer has a running sensor.",
-    running_since: "Running, started {time}",
-    idle_since: "Stopped {time}",
-    no_history: "Not enough history yet.",
-    baseline_year: "the average draw at night, about {energy} a year",
-    share_needs_total: "Set the total consumption's power sensor in the card's settings.",
-    share_of: "{mine} of the total {home} in the last 24 hours",
-    others: "Others",
-    more_than_usual: "{percent} % more than usual",
-    less_than_usual: "{percent} % less than usual",
-    nothing_stands_out: "Nothing stands out."
-  },
-  editor: {
-    title: "Title",
-    areas: "Areas",
-    areas_helper: "Every power sensor in these areas. New devices come along by themselves.",
-    consumers: "Consumers",
-    consumers_none: "Add an area or a consumer.",
-    consumer_add: "Add a consumer from outside the areas",
-    consumer_edited: "edited",
-    consumer_single: "added on its own",
-    consumer_hidden: "hidden",
-    consumer_inside: "in the socket {name}",
-    consumer_hide: "Hide",
-    consumer_show: "Show",
-    consumer_remove: "Remove",
-    consumer_reset: "Back to defaults",
-    item_name: "Name",
-    item_name_default: "Default: {name}",
-    item_name_helper: "Instead of the device's name",
-    item_icon: "Icon",
-    item_icon_helper: "Instead of the switch's or the sensor's icon",
-    item_switch: "Switch",
-    item_switch_helper: "What the row's toggle turns, when it isn't the device's own switch",
-    item_toggle: "Toggle",
-    item_toggle_helper: "Off keeps the row's toggle away, such as for a fridge",
-    item_always_on: "Always on",
-    item_always_on_helper: "Runs all the time by design, so the night-time draw leaves it out",
-    item_running: "Running sensor",
-    item_running_helper: "A binary sensor that is on while the appliance runs. Shown under Appliances.",
-    item_alerts: "Alerts",
-    item_alerts_helper: "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
-    item_washdata: "WashData appliance",
-    item_washdata_helper: "Shows the appliance's program, time left and progress on the row while it runs. Not needed when the power sensor is WashData's own.",
-    item_chart_max: "Line's top at least",
-    item_chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
-    item_inside: "Measured through a socket",
-    item_inside_helper: "The power sensor of the socket whose reading already holds this one's draw. The consumer shows under it, and its draw isn't counted twice.",
-    rows_section: "Rows",
-    show: "Rows shown",
-    show_all: "All",
-    show_top: "The largest",
-    show_fold: "Idle consumers folded",
-    show_none: "No rows, only the extras",
-    count: "How many",
-    idle_below: "A consumer is idle below",
-    sort: "Order",
-    sort_power: "By power now",
-    sort_fixed: "As set",
-    row_style: "Row graph",
-    row_style_bar: "Bar and the last 24 hours",
-    row_style_blocks: "Hour blocks",
-    group_by_area: "Group by area",
-    toggles: "Toggles",
-    toggles_helper: "Each row's round icon turns the consumer's switch, when the card knows it",
-    chart_max: "Line's top at least",
-    chart_max_helper: "The line's top stays at least at the value set. Setting it keeps a change of a few watts in a device that draws little from showing as a big spike in the chart.",
-    top_section: "Above the rows",
-    rooms: "Rooms",
-    rooms_helper: "Choosing a room shows only its consumers",
-    rooms_pills: "Pills",
-    rooms_tiles: "Tiles",
-    rooms_none: "None",
-    chart: "Chart of the last 24 hours",
-    house_total: "Total consumption",
-    house_total_helper: "Such as an electricity meter's, to compare the consumers with",
-    extras_section: "Extras",
-    extras: "Extras",
-    extras_position: "Extras shown",
-    extras_position_below: "Below the rows",
-    extras_position_tabs: "In tabs",
-    default_tab: "Default view",
-    default_tab_helper: "The tab that is open when the card is opened",
-    baseline_always_on: "Count always-on consumers at night",
-    baseline_always_on_helper: "Whether the night-time draw includes the consumers marked always on",
-    alert_types: "Worth a look shows",
-    alert_types_unavailable: "Consumers without a reading",
-    alert_types_more: "More than usual",
-    alert_types_less: "Less than usual",
-    row_step: "Rounding in a sections view",
-    row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows",
-    scroll_indicator: "Scrolling",
-    scroll_indicator_helper: "Shown when the card's height is limited and its content doesn't all fit",
-    scroll_indicator_both: "Faded edge and scrollbar",
-    scroll_indicator_fade: "Faded edge",
-    scroll_indicator_scrollbar: "Scrollbar"
-  }
-};
-
-// src/localize/languages/fi.json
-var fi_default = {
-  common: {
-    name: "S\xE4hk\xF6nkuluttajat-kortti",
-    description: "Mik\xE4 kuluttaa s\xE4hk\xF6\xE4 nyt, huoneittain, kunkin teho, viimeinen vuorokausi ja k\xE4ytetty energia",
-    title: "S\xE4hk\xF6nkuluttajat",
-    invalid_configuration: "Virheelliset asetukset",
-    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
-    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
-    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
-    consumers: "Kuluttajat",
-    active: "{count} k\xE4yt\xF6ss\xE4",
-    home_share: "kokonaiskulutus {home}, josta n\xE4m\xE4 {share} %",
-    chart_consumers: "N\xE4m\xE4 kuluttajat",
-    chart_home: "Kokonaiskulutus",
-    all: "Kaikki",
-    no_area: "Ei aluetta",
-    no_consumers: "Kortin asetuksiin ei sovi yksik\xE4\xE4n tehoanturi.",
-    unavailable: "ei yhteytt\xE4",
-    show_less: "N\xE4yt\xE4 v\xE4hemm\xE4n",
-    show_all: "N\xE4yt\xE4 kaikki {count}",
-    idle_count: "{count} lep\xE4\xE4",
-    idle_total: "{power} yhteens\xE4",
-    toggle: "Kytke {name} p\xE4\xE4lle tai pois",
-    running: "K\xE4ynniss\xE4",
-    minutes_left: "{minutes} min j\xE4ljell\xE4",
-    minutes_running: "k\xE4ynyt {minutes} min"
-  },
-  extras: {
-    devices: "Laitteet",
-    baseline: "Y\xF6ll\xE4",
-    share: "Jakauma",
-    alerts: "Huomioitavaa",
-    devices_none: "Yhdell\xE4k\xE4\xE4n kuluttajalla ei ole k\xE4ynniss\xE4oloanturia.",
-    running_since: "K\xE4ynniss\xE4, alkoi {time}",
-    idle_since: "Pys\xE4htyi {time}",
-    no_history: "Historiaa ei ole viel\xE4 tarpeeksi.",
-    baseline_year: "keskikulutus y\xF6aikaan, noin {energy} vuodessa",
-    share_needs_total: "Aseta kokonaiskulutuksen tehoanturi kortin asetuksista.",
-    share_of: "{mine} kokonaiskulutuksesta {home} viimeisen vuorokauden aikana",
-    others: "Muut",
-    more_than_usual: "{percent} % tavallista enemm\xE4n",
-    less_than_usual: "{percent} % tavallista v\xE4hemm\xE4n",
-    nothing_stands_out: "Ei mit\xE4\xE4n tavallisesta poikkeavaa."
-  },
-  editor: {
-    title: "Otsikko",
-    areas: "Alueet",
-    areas_helper: "Kaikki n\xE4iden alueiden tehoanturit. Uudet laitteet tulevat mukaan itsest\xE4\xE4n.",
-    consumers: "Kuluttajat",
-    consumers_none: "Lis\xE4\xE4 alue tai kuluttaja.",
-    consumer_add: "Lis\xE4\xE4 kuluttaja alueiden ulkopuolelta",
-    consumer_edited: "muokattu",
-    consumer_single: "lis\xE4tty erikseen",
-    consumer_hidden: "piilotettu",
-    consumer_inside: "pistorasiassa {name}",
-    consumer_hide: "Piilota",
-    consumer_show: "N\xE4yt\xE4",
-    consumer_remove: "Poista",
-    consumer_reset: "Palauta oletuksiin",
-    item_name: "Nimi",
-    item_name_default: "Oletus: {name}",
-    item_name_helper: "Laitteen nimen sijaan",
-    item_icon: "Kuvake",
-    item_icon_helper: "Kytkimen tai anturin kuvakkeen sijaan",
-    item_switch: "Kytkin",
-    item_switch_helper: "Mit\xE4 rivin kytkin ohjaa, jos se ei ole laitteen oma kytkin",
-    item_toggle: "Kytkin n\xE4kyviss\xE4",
-    item_toggle_helper: "Pois p\xE4\xE4lt\xE4 piilottaa rivin kytkimen, esimerkiksi j\xE4\xE4kaapilta",
-    item_always_on: "Aina p\xE4\xE4ll\xE4",
-    item_always_on_helper: "K\xE4y tarkoituksella koko ajan, joten y\xF6kulutus ei laske sit\xE4 mukaan",
-    item_running: "K\xE4yntianturi",
-    item_running_helper: "Bin\xE4\xE4rianturi, joka on p\xE4\xE4ll\xE4 laitteen k\xE4ydess\xE4. N\xE4kyy Laitteet-osiossa.",
-    item_alerts: "Huomiot",
-    item_alerts_helper: "Pois p\xE4\xE4lt\xE4 j\xE4tt\xE4\xE4 kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei k\xE4ytet\xE4 joka p\xE4iv\xE4",
-    item_washdata: "WashData-laite",
-    item_washdata_helper: "N\xE4ytt\xE4\xE4 laitteen k\xE4ydess\xE4 sen ohjelman, j\xE4ljell\xE4 olevan ajan ja edistymisen rivill\xE4. Ei tarvita, kun tehoanturi on WashDatan oma.",
-    item_chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
-    item_chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
-    item_inside: "Mitattu pistorasian kautta",
-    item_inside_helper: "Pistorasian tehoanturi, jonka mittaukseen t\xE4m\xE4n kulutus jo sis\xE4ltyy. Kuluttaja n\xE4kyy sen alla, eik\xE4 sen kulutusta lasketa kahteen kertaan.",
-    rows_section: "Rivit",
-    show: "N\xE4ytett\xE4v\xE4t rivit",
-    show_all: "Kaikki",
-    show_top: "Suurimmat",
-    show_fold: "Lep\xE4\xE4v\xE4t kohteet taitettuina",
-    show_none: "Ei rivej\xE4, vain lis\xE4tiedot",
-    count: "Montako",
-    idle_below: "Kohde lep\xE4\xE4, kun teho alle",
-    sort: "J\xE4rjestys",
-    sort_power: "Tehon mukaan",
-    sort_fixed: "Asetusten mukaan",
-    row_style: "Rivin kuvaaja",
-    row_style_bar: "Palkki ja viimeinen vuorokausi",
-    row_style_blocks: "Tuntilohkot",
-    group_by_area: "Ryhmittele alueittain",
-    toggles: "Kytkimet",
-    toggles_helper: "Rivin py\xF6re\xE4 kuvake kytkee kuluttajan p\xE4\xE4lle ja pois, kun kortti tuntee sen kytkimen",
-    chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
-    chart_max_helper: "K\xE4yr\xE4n yl\xE4raja pysyy v\xE4hint\xE4\xE4n asetetussa arvossa. Asettamalla arvon v\xE4ltet\xE4\xE4n se, ett\xE4 v\xE4h\xE4n kuluttavan laitteen muutaman watin kulutusmuutos n\xE4kyy isona piikkin\xE4 kaaviossa.",
-    top_section: "Rivien yl\xE4puolella",
-    rooms: "Huoneet",
-    rooms_helper: "Huoneen valinta n\xE4ytt\xE4\xE4 vain sen kuluttajat",
-    rooms_pills: "Painikkeet",
-    rooms_tiles: "Laatat",
-    rooms_none: "Ei mit\xE4\xE4n",
-    chart: "Viimeisen vuorokauden kaavio",
-    house_total: "Kokonaiskulutus",
-    house_total_helper: "Esimerkiksi s\xE4hk\xF6mittarin, johon kuluttajia verrataan",
-    extras_section: "Lis\xE4osat",
-    extras: "Lis\xE4osat",
-    extras_position: "Lis\xE4osien paikka",
-    extras_position_below: "Rivien alla",
-    extras_position_tabs: "V\xE4lilehdill\xE4",
-    default_tab: "Oletusn\xE4kym\xE4",
-    default_tab_helper: "V\xE4lilehti, joka on auki, kun kortti avataan",
-    baseline_always_on: "Laske aina p\xE4\xE4ll\xE4 olevat y\xF6kulutukseen",
-    baseline_always_on_helper: "Lasketaanko aina p\xE4\xE4ll\xE4 oleviksi merkityt kuluttajat mukaan y\xF6kulutukseen",
-    alert_types: "Huomioitavaa n\xE4ytt\xE4\xE4",
-    alert_types_unavailable: "Kuluttajat ilman lukemaa",
-    alert_types_more: "Tavallista enemm\xE4n",
-    alert_types_less: "Tavallista v\xE4hemm\xE4n",
-    row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
-    row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin",
-    row_step_full: "Kokonaisiin riveihin",
-    row_step_half: "Puolikkaisiin riveihin",
-    scroll_indicator: "Vieritys",
-    scroll_indicator_helper: "N\xE4kyy, kun kortin korkeus on rajattu eik\xE4 koko sis\xE4lt\xF6 mahdu siihen",
-    scroll_indicator_both: "H\xE4ivytetty reuna ja vierityspalkki",
-    scroll_indicator_fade: "H\xE4ivytetty reuna",
-    scroll_indicator_scrollbar: "Vierityspalkki"
-  }
-};
-
-// src/localize/localize.ts
-var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
-var LANGUAGES = Object.fromEntries(
-  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
-);
-var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
-function translate(language, key) {
-  for (const code of languageCodes(language)) {
-    const text = read(LANGUAGES[code], key);
-    if (text !== void 0) {
-      return text;
-    }
-  }
-  return read(LANGUAGES.en, key) ?? key;
+// src/format.ts
+function fixed(value, digits, language) {
+  return new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
-function languageCodes(language) {
-  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
-  const base = tag.split("-")[0];
-  return tag === base ? [base] : [tag, base];
+function powerParts(watts2, language) {
+  return watts2 >= 1e3 ? [fixed(watts2 / 1e3, 2, language), "kW"] : [fixed(watts2, watts2 < 10 ? 1 : 0, language), "W"];
 }
-function read(table, key) {
-  let value = table;
-  for (const part of key.split(".")) {
-    if (value === null || typeof value !== "object") {
-      return void 0;
-    }
-    value = value[part];
-  }
-  return typeof value === "string" ? value : void 0;
+function formatPower(watts2, language) {
+  return powerParts(watts2, language).join(" ");
 }
-function browserLanguage() {
-  return document.documentElement.lang || navigator.language || "en";
+function formatEnergy(kwh, language) {
+  if (kwh < 0.1) return `${fixed(kwh * 1e3, 0, language)} Wh`;
+  return `${fixed(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0, language)} kWh`;
+}
+function formatScale(watts2, language) {
+  const format = (value) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  return watts2 >= 1e3 ? `${format(watts2 / 1e3)} kW` : `${format(watts2)} W`;
 }
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
-}
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
-}
-var ROW_HEIGHT = 56;
-var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
-    return "height: 100%";
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
-}
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
-}
-function heightCardSize(config, content, minimum = 0) {
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
-  }
-  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
-}
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
+    }
 
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
-}
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
-}
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function heldSpare(held, content) {
-  const spare = spareRoom(held, content);
-  return spare < ROW_PX ? spare : 0;
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
-  return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
     }
-  ];
-}
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
-}
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
-}
 
-// src/editor.ts
-var POWER = { domain: "sensor", device_class: "power" };
-var TYPING_MS = 350;
-var ITEM_SCHEMA = [
-  { name: "name", selector: { text: {} } },
-  { name: "icon", selector: { icon: {} } },
-  { name: "inside", selector: { entity: { filter: POWER } } },
-  { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
-  { name: "toggle", selector: { boolean: {} } },
-  { name: "switch", selector: { entity: { filter: { domain: ["switch", "light"] } } } },
-  { name: "always_on", selector: { boolean: {} } },
-  { name: "alerts", selector: { boolean: {} } },
-  { name: "running", selector: { entity: { filter: { domain: "binary_sensor" } } } },
-  { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } }
-];
-var TOP_SCHEMA = [
-  { name: "title", selector: { text: {} } },
-  { name: "areas", selector: { area: { multiple: true, entity: POWER } } }
-];
-function schema(config, text) {
-  const choice = (name, values) => ({
-    name,
-    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
-  });
-  return [
-    {
-      type: "expandable",
-      name: "rows_section",
-      flatten: true,
-      schema: [
-        choice("show", ["all", "top", "fold", "none"]),
-        ...config.show === "top" ? [{ name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }] : [],
-        { name: "idle_below", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
-        choice("sort", ["power", "fixed"]),
-        choice("row_style", ["bar", "blocks"]),
-        { name: "group_by_area", selector: { boolean: {} } },
-        { name: "toggles", selector: { boolean: {} } },
-        { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } }
-      ]
-    },
-    {
-      type: "expandable",
-      name: "top_section",
-      flatten: true,
-      schema: [
-        choice("rooms", ["pills", "tiles", "none"]),
-        { name: "chart", selector: { boolean: {} } },
-        { name: "house_total", selector: { entity: { filter: POWER } } }
-      ]
-    },
-    {
-      type: "expandable",
-      name: "extras_section",
-      flatten: true,
-      schema: [
-        {
-          name: "extras",
-          selector: {
-            select: {
-              multiple: true,
-              mode: "list",
-              options: ["devices", "baseline", "share", "alerts"].map((value) => ({ value, label: text(`extras.${value}`) }))
-            }
-          }
-        },
-        choice("extras_position", ["below", "tabs"]),
-        ...config.extras_position === "tabs" ? [
-          {
-            name: "default_tab",
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: [...config.show === "none" ? [] : ["consumers"], ...config.extras ?? []].map(
-                  (value) => ({
-                    value,
-                    label: text(value === "consumers" ? "common.consumers" : `extras.${value}`)
-                  })
-                )
-              }
-            }
-          }
-        ] : [],
-        { name: "baseline_always_on", selector: { boolean: {} } },
-        {
-          name: "alert_types",
-          selector: {
-            select: {
-              multiple: true,
-              mode: "list",
-              options: ["unavailable", "more", "less"].map((value) => ({
-                value,
-                label: text(`editor.alert_types_${value}`)
-              }))
-            }
-          }
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookScroll = /* @__PURE__ */ (() => i`
+    .look-scroll {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-color: auto;
+        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
+        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+    }
+
+    .look-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--secondary-text-color);
+    }
+
+    /* While a fold slides, set by the card on an ancestor, the thumb would change size on every frame. */
+    .look-sliding .look-scroll::-webkit-scrollbar-thumb {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .look-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
         }
-      ]
-    },
-    ...rowStepSchema(config, text),
-    ...scrollIndicatorSchema(text)
-  ];
+    }
+`)();
+function markBar(host, scroller) {
+  host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
 }
-var PowerConsumersCardEditor = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.config = { type: "custom:power-consumers-card" };
-  }
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this.pending !== void 0) this.send();
-  }
-  setConfig(config) {
-    this.config = { ...config };
-  }
-  render() {
-    if (!this.hass) return A;
-    const data = {
-      show: "all",
-      sort: "power",
-      row_style: "bar",
-      rooms: "none",
-      extras_position: "below",
-      count: DEFAULT_TOP_COUNT,
-      idle_below: DEFAULT_IDLE_BELOW,
-      ...this.config,
-      entities: (this.config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry)
-    };
-    const form = (schema2) => b2`<ha-form
-                .hass=${this.hass}
-                .data=${scrollIndicatorData(rowStepData(data), DEFAULT_SCROLL_INDICATOR)}
-                .schema=${schema2}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => this.helper(entry.name)}
-                @value-changed=${this.valueChanged}
-            ></ha-form>`;
-    return b2`${form(TOP_SCHEMA)} ${this.consumers()} ${form(schema(this.config, (key) => this.text(key)))}`;
-  }
-  /**
-   * Every consumer the card finds, hidden ones greyed in their place, each opening its own settings under it. Settings are
-   * written for a consumer only once one differs from its default, so an area still brings its new devices by itself.
-   */
-  consumers() {
-    const hass = this.hass;
-    const config = this.config;
-    const items = (config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry);
-    const hidden = new Set(config.exclude ?? []);
-    const name = (state) => deviceName(hass, state);
-    const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
-    const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c5) => c5.entity);
-    const fromAreas = new Set(areaOrder);
-    const all = [
-      ...areaOrder.map((entity) => found.find((c5) => c5.entity === entity)).filter(Boolean),
-      ...found.filter((c5) => !fromAreas.has(c5.entity))
-    ];
-    const nested = new Set(found.flatMap((c5) => c5.children?.map((child) => child.entity) ?? []));
-    const row = (c5) => {
-      const item = items.find((i7) => i7.entity === c5.entity);
-      const single = !fromAreas.has(c5.entity);
-      const off = hidden.has(c5.entity);
-      const edited = item && Object.keys(item).length > 1;
-      const open = this.open === c5.entity && !off;
-      const where = off ? this.text("editor.consumer_hidden") : c5.inside && nested.has(c5.entity) ? this.format("editor.consumer_inside", { name: all.find((o6) => o6.entity === c5.inside)?.name ?? c5.inside }) : c5.areaName ?? "";
-      const watts2 = c5.power === null ? this.text("common.unavailable") : `${Math.round(c5.power * 10) / 10} W`;
-      return b2`<div class="consumer ${off ? "off" : ""} ${open ? "open" : ""}">
-                    <button class="pick" ?disabled=${off} @click=${() => this.open = open ? void 0 : c5.entity}>
-                        <span class="icon"
-                            ><ha-state-icon
-                                .hass=${hass}
-                                .stateObj=${hass.states[c5.switch ?? c5.entity]}
-                                .icon=${c5.icon ?? (c5.switch ? void 0 : "mdi:flash")}
-                            ></ha-state-icon
-                        ></span>
-                        <span class="text">
-                            <b
-                                >${c5.name}${edited ? b2`<span class="chip">${this.text("editor.consumer_edited")}</span>` : A}${single ? b2`<span class="chip single">${this.text("editor.consumer_single")}</span>` : A}</b
-                            >
-                            <small>${off ? where : [watts2, where].filter(Boolean).join(" \xB7 ")}</small>
-                        </span>
-                        ${off ? A : b2`<ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>`}
-                    </button>
-                    <button
-                        class="eye"
-                        title=${this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide")}
-                        @click=${() => single ? this.removeConsumer(c5.entity) : this.hide(c5.entity, !off)}
-                    >
-                        <ha-icon icon=${single ? "mdi:delete-outline" : off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.itemForm(c5.entity, item, c5.name, single) : A}`;
-    };
-    return b2`<div class="consumers">
-            <div class="heading">${this.text("editor.consumers")}<span>${all.length - hidden.size} / ${all.length}</span></div>
-            ${all.length ? all.map(row) : b2`<div class="none">${this.text("editor.consumers_none")}</div>`}
-            <ha-form
-                class="add"
-                .hass=${hass}
-                .data=${{}}
-                .schema=${[{ name: "add", selector: { entity: { filter: POWER } } }]}
-                .computeLabel=${() => this.text("editor.consumer_add")}
-                @value-changed=${(event) => this.add(event.detail.value.add)}
-            ></ha-form>
-        </div>`;
-  }
-  /** A consumer's settings, its switches shown at their defaults when not set. */
-  itemForm(entity, item, shown, single) {
-    return b2`<div class="item-form">
-            <ha-form
-                .hass=${this.hass}
-                .data=${{ toggle: true, alerts: true, always_on: false, ...item }}
-                .schema=${ITEM_SCHEMA}
-                .computeLabel=${(entry) => this.text(`editor.item_${entry.name}`)}
-                .computeHelper=${(entry) => entry.name === "name" && !item?.name ? this.format("editor.item_name_default", { name: shown }) : this.helper(`item_${entry.name}`)}
-                @value-changed=${(event) => this.setItem({ ...event.detail.value, entity })}
-            ></ha-form>
-            ${item && Object.keys(item).length > 1 ? b2`<button class="reset" @click=${() => this.setItem({ entity }, !single)}>
-                          <ha-icon icon="mdi:restore"></ha-icon>${this.text("editor.consumer_reset")}
-                      </button>` : A}
-        </div>`;
-  }
-  /** Writes a consumer's settings, or with `drop` takes its entry out, as an area brings it anyway. */
-  setItem(item, drop = false) {
-    const entries = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== item.entity);
-    const { entity, ...settings } = item;
-    this.commit({ ...this.config, entities: drop ? entries : [...entries, { entity, ...settings }] }, entity, !drop);
-  }
-  hide(entity, hide) {
-    const exclude = (this.config.exclude ?? []).filter((e6) => e6 !== entity);
-    if (this.open === entity) this.open = void 0;
-    this.commit({ ...this.config, exclude: hide ? [...exclude, entity] : exclude });
-  }
-  removeConsumer(entity) {
-    const entities = (this.config.entities ?? []).filter((entry) => (typeof entry === "string" ? entry : entry.entity) !== entity);
-    if (this.open === entity) this.open = void 0;
-    this.commit({ ...this.config, entities, exclude: (this.config.exclude ?? []).filter((e6) => e6 !== entity) });
-  }
-  add(entity) {
-    if (!entity) return;
-    const known = (this.config.entities ?? []).some((entry) => (typeof entry === "string" ? entry : entry.entity) === entity);
-    this.commit({ ...this.config, entities: known ? this.config.entities : [...this.config.entities ?? [], entity] });
-  }
-  valueChanged(event) {
-    this.commit({ ...event.detail.value, entities: this.config.entities, exclude: this.config.exclude }, void 0, true);
-  }
-  /** Tidies a configuration and hands it to Home Assistant, keeping the order of a consumer whose entry was rewritten. */
-  commit(value, rewritten, typed = false) {
-    if (rewritten) {
-      const before = (this.config.entities ?? []).findIndex(
-        (entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten
-      );
-      const entries = [...value.entities ?? []];
-      const now = entries.findIndex((entry) => (typeof entry === "string" ? entry : entry.entity) === rewritten);
-      if (before >= 0 && now >= 0 && before !== now) entries.splice(before, 0, entries.splice(now, 1)[0]);
-      value = { ...value, entities: entries };
+var lookPills = /* @__PURE__ */ (() => i`
+    .look-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
     }
-    const config = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
-    const empty = (value2) => value2 === void 0 || value2 === null || String(value2) === "" || Array.isArray(value2) && value2.length === 0;
-    config.entities = (config.entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((item) => Boolean(item?.entity)).map((item) => {
-      const defaultItem = { toggle: true, always_on: false, alerts: true };
-      const kept = Object.fromEntries(
-        Object.entries(item).filter(([key, value2]) => !empty(value2) && defaultItem[key] !== value2)
-      );
-      return Object.keys(kept).length === 1 ? kept.entity : kept;
-    });
-    const defaults = { show: "all", sort: "power", row_style: "bar", rooms: "none", extras_position: "below" };
-    for (const [key, value2] of Object.entries(defaults)) {
-      if (config[key] === value2) delete config[key];
+
+    .look-pill {
+        font: inherit;
+        font-size: 12px;
+        line-height: 18px;
+        border: 1px solid var(--divider-color);
+        background: none;
+        color: var(--primary-text-color);
+        border-radius: 999px;
+        padding: 3px 10px;
+        white-space: nowrap;
+        cursor: pointer;
     }
-    if (config.show !== "top" || config.count === DEFAULT_TOP_COUNT) delete config.count;
-    if (config.idle_below === DEFAULT_IDLE_BELOW) delete config.idle_below;
-    if (config.alert_types?.length === 3) delete config.alert_types;
-    if (config.extras_position !== "tabs") delete config.default_tab;
-    for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) {
-      if (config[key] === false) delete config[key];
+
+    .look-pill.on {
+        border-color: var(--primary-color);
+        color: var(--primary-color);
+        background: color-mix(in srgb, var(--primary-color) 12%, transparent);
     }
-    if (config.title == null) delete config.title;
-    for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max"]) {
-      if (empty(config[key])) delete config[key];
+
+    .look-pill:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
     }
-    this.config = config;
-    window.clearTimeout(this.pending);
-    if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
-    else this.send();
-  }
-  send() {
-    window.clearTimeout(this.pending);
-    this.pending = void 0;
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
-  }
-  format(key, values) {
-    return Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), this.text(key));
-  }
-  text(key) {
-    return translate(this.language(), key);
-  }
-  helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
-  }
-};
-PowerConsumersCardEditor.styles = i`
-        .consumers {
-            margin: 16px 0;
+
+    @media (hover: hover) {
+        .look-pill:not(.on):hover {
+            border-color: var(--secondary-text-color);
         }
-        .heading {
-            display: flex;
-            justify-content: space-between;
-            font-weight: 500;
-            margin-bottom: 6px;
+    }
+`)();
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
+       card's inside and its content sits below the middle. */
+    .look-line.look-line-inset {
+        height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+var lookPlot = /* @__PURE__ */ (() => i`
+    .look-plot {
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 1px solid var(--plot-border, color-mix(in srgb, var(--secondary-text-color) 22%, transparent));
+        border-radius: var(--plot-radius, 7px);
+        background: var(--plot-ground, color-mix(in srgb, var(--secondary-text-color) 6%, transparent));
+    }
+
+    .look-plate {
+        position: absolute;
+        padding: 0 3px;
+        border-radius: 3px;
+        font-size: 10.5px;
+        line-height: 15px;
+        white-space: nowrap;
+        color: var(--secondary-text-color);
+        background: color-mix(in srgb, var(--card-background-color, #fff) 85%, transparent);
+        pointer-events: none;
+    }
+
+    .look-plate.look-legend {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 5px;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    .look-axis-in {
+        position: absolute;
+        inset: auto 3px 3px;
+        height: 15px;
+        pointer-events: none;
+    }
+
+    .look-axis-in > .look-plate {
+        bottom: 0;
+        transform: translateX(-50%);
+    }
+
+    .look-axis-in > .look-plate:first-child {
+        transform: none;
+    }
+
+    .look-axis-in > .look-plate:last-child {
+        transform: translateX(-100%);
+    }
+`)();
+var lookTip = /* @__PURE__ */ (() => i`
+    .look-tip {
+        position: absolute;
+        z-index: 2;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    .look-tip[hidden] {
+        display: none;
+    }
+`)();
+var DIALOG_MIN_PX = 320;
+var DIALOG_EDGE_PX = 8;
+var lookDialog = /* @__PURE__ */ (() => i`
+    .look-dialog {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        flex-direction: column;
+        max-height: min(70vh, 480px);
+        border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+        border-radius: var(--ha-card-border-radius, 12px);
+        background:
+            linear-gradient(
+                var(--ha-card-background, var(--card-background-color, #fff)),
+                var(--ha-card-background, var(--card-background-color, #fff))
+            ),
+            var(--primary-background-color, #fff);
+        color: var(--primary-text-color);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
+    }
+
+    .look-dialog[open] {
+        display: flex;
+    }
+
+    .look-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.2);
+    }
+
+    @keyframes look-dialog-in {
+        from {
+            opacity: 0;
+            transform: scale(0.97);
         }
-        .heading span,
-        .none {
-            color: var(--secondary-text-color);
-            font-weight: 400;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .look-dialog {
+            animation: none;
         }
-        .consumer {
-            display: flex;
-            align-items: center;
-            border-radius: 8px;
-        }
-        .consumer.open {
-            background: var(--secondary-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        .consumer.off .pick {
-            opacity: 0.45;
-        }
-        .consumer.off b {
-            text-decoration: line-through;
-        }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-        .pick {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px;
-            text-align: left;
-            border-radius: 8px;
-        }
-        .pick:disabled {
-            cursor: default;
-        }
-        .consumer:not(.open) .pick:not(:disabled):hover {
-            background: var(--secondary-background-color);
-        }
-        .icon {
-            flex: none;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            background: var(--secondary-background-color);
-            color: var(--state-icon-color);
-            --mdc-icon-size: 18px;
-            /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
-            line-height: 0;
-        }
-        .text {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        .text b {
-            font-weight: 500;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .text small {
-            color: var(--secondary-text-color);
-            font-size: 12px;
-        }
-        .chip {
-            margin-left: 6px;
-            padding: 1px 7px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 400;
-            background: color-mix(in srgb, var(--primary-color) 20%, transparent);
-            color: var(--primary-color);
-        }
-        .chip.single {
-            background: color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent);
-            color: var(--warning-color, #ffa600);
-        }
-        .chev,
-        .eye {
-            color: var(--secondary-text-color);
-        }
-        .eye {
-            flex: none;
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-        }
-        .eye:hover {
-            background: var(--secondary-background-color);
-            color: var(--primary-text-color);
-        }
-        .item-form {
-            background: var(--secondary-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 12px 12px;
-            margin-bottom: 6px;
-        }
-        .reset {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 8px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            color: var(--primary-color);
-            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
-            --mdc-icon-size: 18px;
-        }
-        .add {
-            display: block;
-            margin-top: 8px;
-        }
-    `;
-__decorateClass([
-  n4({ attribute: false })
-], PowerConsumersCardEditor.prototype, "hass", 2);
-__decorateClass([
-  r5()
-], PowerConsumersCardEditor.prototype, "config", 2);
-__decorateClass([
-  r5()
-], PowerConsumersCardEditor.prototype, "open", 2);
-PowerConsumersCardEditor = __decorateClass([
-  t3("power-consumers-card-editor")
-], PowerConsumersCardEditor);
+    }
+`)();
+function placeDialog(dialog, line) {
+  const box = line.getBoundingClientRect();
+  const width = Math.min(Math.max(box.width, DIALOG_MIN_PX), window.innerWidth - 2 * DIALOG_EDGE_PX);
+  dialog.style.width = `${width}px`;
+  dialog.style.left = `${Math.min(Math.max(box.left, DIALOG_EDGE_PX), window.innerWidth - width - DIALOG_EDGE_PX)}px`;
+  const height = dialog.offsetHeight;
+  const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
+  dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
+}
 
 // src/side-scroll.ts
 var DRAG_PX = 4;
 var FADE_PX = 24;
-var sideScrollStyles = i`
-    .side-scroll {
+var sideScrollStyles = /* @__PURE__ */ (() => i`
+    .look-side-scroll {
         display: flex;
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -1943,30 +2534,30 @@ var sideScrollStyles = i`
         scrollbar-width: none;
         overscroll-behavior-x: contain;
     }
-    .side-scroll::-webkit-scrollbar {
+    .look-side-scroll::-webkit-scrollbar {
         display: none;
     }
-    .side-scroll > * {
+    .look-side-scroll > * {
         flex: none;
     }
-    .side-scroll.dragging {
+    .look-side-scroll.look-dragging {
         cursor: grabbing;
         user-select: none;
     }
-    .side-scroll.fade-left {
+    .look-side-scroll.look-fade-left {
         mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px);
     }
-    .side-scroll.fade-right {
+    .look-side-scroll.look-fade-right {
         mask-image: linear-gradient(to left, transparent, #000 ${FADE_PX}px);
     }
-    .side-scroll.fade-left.fade-right {
+    .look-side-scroll.look-fade-left.look-fade-right {
         mask-image: linear-gradient(to right, transparent, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), transparent);
     }
-`;
+`)();
 function markSides(row) {
   const hidden = row.scrollWidth - row.clientWidth;
-  row.classList.toggle("fade-left", hidden > 1 && row.scrollLeft > 1);
-  row.classList.toggle("fade-right", hidden > 1 && hidden - row.scrollLeft > 1);
+  row.classList.toggle("look-fade-left", hidden > 1 && row.scrollLeft > 1);
+  row.classList.toggle("look-fade-right", hidden > 1 && hidden - row.scrollLeft > 1);
 }
 function clearOfFades(rowLeft, rowWidth, scrollLeft, buttonLeft, buttonWidth) {
   const start = buttonLeft - rowLeft + scrollLeft;
@@ -2017,13 +2608,13 @@ var SideScroll = class {
           row.setPointerCapture(event.pointerId);
         } catch {
         }
-        row.classList.add("dragging");
+        row.classList.add("look-dragging");
       }
       row.scrollLeft = start.left - moved;
     });
     const end = () => {
       start = void 0;
-      row.classList.remove("dragging");
+      row.classList.remove("look-dragging");
     };
     row.addEventListener("pointerup", end);
     row.addEventListener("pointercancel", end);
@@ -2050,48 +2641,69 @@ var SideScroll = class {
 };
 
 // src/power-consumers-card.ts
-console.info(
-  `%c  POWER-CONSUMERS-CARD 
-%c  ${CARD_VERSION}    `,
-  "color: orange; font-weight: bold; background: black",
-  "color: white; font-weight: bold; background: dimgray"
-);
-var registry = window;
-registry.customCards = registry.customCards ?? [];
-registry.customCards.push({
-  type: "power-consumers-card",
-  name: translate(browserLanguage(), "common.name"),
-  description: translate(browserLanguage(), "common.description"),
-  documentationURL: "https://github.com/jesmak/power-consumers-card",
-  preview: true
-});
 var HOUR_MS2 = 36e5;
 var DAY_MS = 24 * HOUR_MS2;
 var REFETCH_MS = 15 * 6e4;
 var FETCH_DAYS = 8;
-var EXTRAS = ["devices", "baseline", "share", "alerts"];
+var LAYOUTS2 = ["full", "line"];
+var CHART_ROWS = [1, 2, 3];
 var NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
-var MINIMUM_PX = 44 + 19 + 40 + 26;
-var ROW_PX2 = { bar: 63, blocks: 52 };
-var CHART_PX = 56;
-var TABS_PX = 37;
+var ROW_STEP_PX = 64;
+var GAP_PX = 8;
+var LEAST = { padding: 32, header: 54, pills: 26, tabs: 34, row: 50 };
+var AXIS_PX = 18;
+var LINE_CHART_PX = { narrow: 80, wide: 130, height: 30 };
+var NARROW_PX = 400;
+var SCALE_ROOM_PX = 18;
+var PLATE_GAP_PX = 3;
+var SLACK_PX = 0.01;
+var TAB_PAD_PX = 20;
+var TAB_ICON_PX = 18;
+var TAB_ICON_GAP_PX = 6;
+var TAB_GAP_PX = 4;
+var BOLD_ROOM = 1.06;
+var TAB_ICONS = {
+  list: "mdi:power-plug-outline",
+  devices: "mdi:washing-machine",
+  baseline: "mdi:weather-night",
+  share: "mdi:chart-donut",
+  alerts: "mdi:alert-circle-outline"
+};
+var STRETCH_PX = 8;
+var SQUEEZE_PX = 3;
+function squeezed(over, rows) {
+  if (over <= 0 || !rows || over > rows * 2 * SQUEEZE_PX) return 0;
+  return -Math.min(SQUEEZE_PX, Math.ceil(over / (2 * rows) * 64) / 64);
+}
 var px = (value) => parseFloat(value) || 0;
+function niceStep(max) {
+  const rough = Math.max(1, max) / 3;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  return [1, 2, 2.5, 5, 10].map((m3) => m3 * power).find((step) => step >= rough) ?? 10 * power;
+}
 var chartGrid = (width, height, across) => w`${across.map((share) => w`<line class="grid" x1="0" x2=${width} y1=${share * height} y2=${share * height} />`)}${[
   0.25,
   0.5,
   0.75
 ].map((share) => w`<line class="grid" x1=${share * width} x2=${share * width} y1="0" y2=${height} />`)}`;
-var CARD_PARTS = [".hd", ".hd-sub", ".chart", ".rooms", ".tabs", ".list"].map((part) => `:scope > ${part}`).join(", ");
 var PowerConsumersCard = class extends i4 {
   constructor() {
     super();
     this.open = false;
     this.hours = /* @__PURE__ */ new Map();
-    this.filled = 0;
+    /**
+     * The room whole rows leave over, which goes to the chart, and what each row's padding grows or shrinks by, top and
+     * bottom, so the card ends on its row. Set on the card's style without a render, as a render would rewrite the style
+     * and drop the height the card is held to for a frame.
+     */
     this.spare = 0;
-    this.width = 0;
+    this.stretch = 0;
+    this.loose = 0;
+    this.lead = 0;
+    this.narrow = false;
+    this.legendFits = true;
+    this.tabsShow = "both";
     this.sliding = false;
-    this.tabsHeight = TABS_PX;
     this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
@@ -2100,8 +2712,56 @@ var PowerConsumersCard = class extends i4 {
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     this.showAreas = false;
     this.watched = [];
-    this.hideTip = () => {
-      for (const part of this.renderRoot.querySelectorAll("ha-card > .tip, ha-card > .marker")) part.hidden = true;
+    this.gestures = /* @__PURE__ */ new Map();
+    /** Set while a touch on a row's graph shows its popup, so the touch doesn't also act as a tap on the row. */
+    this.graphTouched = false;
+    /** The whole card in the line's dialog, over the line. Escape, a tap outside it, or its line closes it. */
+    this.openDialog = () => {
+      const dialog = this.renderRoot.querySelector("dialog.look-dialog");
+      const line = this.renderRoot.querySelector("ha-card");
+      if (!dialog || !line || dialog.open || !this.config) return;
+      this.hideTip();
+      const inner = document.createElement("power-consumers-card");
+      const full = { ...this.config };
+      for (const key of ["layout", "rows", "height", "grid_options", "layout_options"]) delete full[key];
+      inner.setConfig(full);
+      inner.hass = this.hass;
+      inner.toggleAttribute("in-dialog", true);
+      this.inner = inner;
+      dialog.replaceChildren(inner);
+      dialog.showModal();
+      placeDialog(dialog, line);
+      void inner.updateComplete.then(() => dialog.open && placeDialog(dialog, line));
+      window.addEventListener("resize", this.place);
+      window.addEventListener("scroll", this.place, true);
+    };
+    this.place = () => {
+      const dialog = this.renderRoot.querySelector("dialog.look-dialog");
+      const line = this.renderRoot.querySelector("ha-card");
+      if (dialog?.open && line) placeDialog(dialog, line);
+    };
+    this.dialogClosed = () => {
+      this.stopFollowing();
+      this.renderRoot.querySelector("dialog.look-dialog")?.replaceChildren();
+      this.inner = void 0;
+      this.renderRoot.querySelector(".look-line")?.focus();
+    };
+    /** A tap on the backdrop, outside the dialog's box, closes it. */
+    this.dialogClick = (event) => {
+      const dialog = event.currentTarget;
+      const box = dialog.getBoundingClientRect();
+      const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+      if (event.target === dialog && outside) dialog.close();
+    };
+    this.hideTip = (event) => {
+      if (event?.pointerType === "touch") return;
+      this.pinned = void 0;
+      for (const part of this.renderRoot.querySelectorAll("ha-card > .look-tip, ha-card > .marker")) part.hidden = true;
+    };
+    /** A touch outside the chart its popup is pinned to lets the popup go. */
+    this.unpin = (event) => {
+      if (!this.pinned || event.composedPath().includes(this.pinned)) return;
+      this.hideTip();
     };
     this.toggleRest = () => {
       this.open = !this.open;
@@ -2112,16 +2772,16 @@ var PowerConsumersCard = class extends i4 {
     /** A slide's end lets the card's rows stop following it. */
     this.slid = (event) => {
       const target = event.target;
-      if (event.propertyName !== "grid-template-rows" || !target.classList?.contains("fold")) return;
+      if (event.propertyName !== "grid-template-rows" || !target.classList?.contains("fold-body")) return;
       window.clearTimeout(this.slideTimer);
       this.sliding = false;
     };
     new ScrollFade(
       this,
-      () => this.heightStyle() ? this.renderRoot.querySelectorAll(".list") : [],
-      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
+      () => this.renderRoot.querySelectorAll(".list"),
+      () => "both"
     );
-    new SideScroll(this, () => this.renderRoot.querySelectorAll(".side-scroll"));
+    new SideScroll(this, () => this.renderRoot.querySelectorAll(".look-side-scroll"));
   }
   static getConfigElement() {
     return document.createElement("power-consumers-card-editor");
@@ -2137,9 +2797,14 @@ var PowerConsumersCard = class extends i4 {
     return { areas: area ? [area] : [], rooms: "pills", chart: true };
   }
   setConfig(config) {
+    const fail = (key, values = {}) => {
+      throw new Error(this.format(translate(browserLanguage(), `common.${key}`), values));
+    };
     if (!config || config.areas !== void 0 && !Array.isArray(config.areas) || config.entities !== void 0 && !Array.isArray(config.entities) || config.exclude !== void 0 && !Array.isArray(config.exclude) || config.extras !== void 0 && !Array.isArray(config.extras)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+      fail("invalid_configuration");
     }
+    const removed = removedOptions(config);
+    if (removed.length) fail("removed_options", { options: removed.join(", ") });
     const choices = [
       [config.show, ["all", "top", "fold", "none"]],
       [config.sort, ["power", "fixed"]],
@@ -2148,23 +2813,26 @@ var PowerConsumersCard = class extends i4 {
       [config.extras_position, ["below", "tabs"]],
       [config.default_tab, ["consumers", ...EXTRAS]]
     ];
-    if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) {
-      throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
-    }
-    if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
-    if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
-    if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+    if (choices.some(([value, allowed]) => value != null && !allowed.includes(String(value)))) fail("invalid_configuration");
+    if (config.layout != null && !LAYOUTS2.includes(config.layout)) fail("invalid_layout");
+    if (config.chart_rows != null && !CHART_ROWS.includes(config.chart_rows)) fail("invalid_chart_rows");
+    const least = minRows(config);
+    if (!validRows(config, least)) fail("invalid_rows", { min: least });
+    if (!validHeight(config, least)) fail("invalid_height", { min: rowsHeight(least) });
+    if (!validListRows(config)) fail("invalid_list_rows");
     this.config = { ...config };
   }
+  get isLine() {
+    return this.config?.layout === "line";
+  }
   getCardSize() {
-    return heightCardSize(this.config ?? {}, 2 + Math.min(this.consumers.length, 8), this.minimumHeight());
+    return this.isLine ? 2 : cardSize(this.config ?? {}, minRows(this.config ?? {}) - 1);
   }
+  /** With no rows or height of its own the card follows its content, which the layout tab calls automatic. The line is one row. */
   getGridOptions() {
-    return { columns: 12, min_columns: 9, rows: "auto", min_rows: gridMinRows(this.minimumHeight()) };
-  }
-  minimumHeight() {
-    const tabs = this.config?.extras_position === "tabs" && (this.config.extras?.length ?? 0) > 0;
-    return MINIMUM_PX + ROW_PX2[this.config?.row_style ?? "bar"] + (this.config?.chart ? CHART_PX : 0) + (tabs ? this.tabsHeight : 0);
+    if (this.isLine) return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+    const rows = gridRows(this.config ?? {});
+    return { columns: 12, min_columns: 9, min_rows: minRows(this.config ?? {}), ...rows === void 0 ? {} : { rows } };
   }
   connectedCallback() {
     super.connectedCallback();
@@ -2172,6 +2840,7 @@ var PowerConsumersCard = class extends i4 {
       if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
       this.requestUpdate();
     }, 6e4);
+    document.addEventListener("pointerdown", this.unpin, true);
     this.requestUpdate();
   }
   disconnectedCallback() {
@@ -2180,6 +2849,9 @@ var PowerConsumersCard = class extends i4 {
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
     window.clearTimeout(this.slideTimer);
+    document.removeEventListener("pointerdown", this.unpin, true);
+    this.stopFollowing();
+    for (const detector of this.gestures.values()) detector.dispose();
     this.sliding = false;
   }
   shouldUpdate(changed) {
@@ -2190,7 +2862,7 @@ var PowerConsumersCard = class extends i4 {
   }
   willUpdate() {
     if (!this.hass || !this.config) return;
-    this.consumers = consumersOf(this.hass, this.config, (state) => deviceName(this.hass, state));
+    this.consumers = consumersOf(this.hass, this.config, (state, shared) => deviceName(this.hass, state, shared));
     const each = everyone(this.consumers);
     const extra = [this.config.house_total, ...each.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])].filter(
       Boolean
@@ -2200,6 +2872,7 @@ var PowerConsumersCard = class extends i4 {
     if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
     if (this.room && !this.consumers.some((c5) => c5.area === this.room)) this.room = void 0;
     this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
+    if (this.inner) this.inner.hass = this.hass;
   }
   /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
   async fetchHours(ids) {
@@ -2227,134 +2900,349 @@ var PowerConsumersCard = class extends i4 {
   updated() {
     const card = this.renderRoot.querySelector("ha-card");
     if (card) this.resizes?.observe(card);
+    markBar(this, this.renderRoot.querySelector(".look-scroll"));
+    this.trackEnds();
     this.measureSoon();
+  }
+  /**
+   * The list's scrollbar starts and ends where its content does: inside the padding of a row or an extra's line at its top
+   * or bottom, and level with the edge of a panel or the fold.
+   */
+  trackEnds() {
+    const list = this.renderRoot.querySelector("ha-card > .list");
+    const body = list?.firstElementChild;
+    if (!list || !body) return;
+    const inset = (edge) => {
+      let at = body[edge];
+      while (at && !at.matches(".row, .kv, .panel, .fold")) at = at[edge];
+      if (at?.matches(".row")) return "calc(5px + var(--pc-stretch, 0px))";
+      if (at?.matches(".kv")) return "calc(6px + var(--pc-stretch, 0px))";
+      return "0px";
+    };
+    list.style.setProperty("--pc-track-start", inset("firstElementChild"));
+    list.style.setProperty("--pc-track-end", inset("lastElementChild"));
   }
   measureSoon() {
     cancelAnimationFrame(this.frame ?? 0);
-    this.frame = requestAnimationFrame(() => this.fillRows());
+    this.frame = requestAnimationFrame(() => {
+      const card = this.renderRoot.querySelector("ha-card");
+      if (!card?.offsetWidth) return;
+      const narrow = card.offsetWidth < NARROW_PX;
+      if (narrow !== this.narrow) {
+        this.narrow = narrow;
+        return;
+      }
+      if (this.isLine) return;
+      this.alignEnds();
+      if (this.measureLegend() && this.measureTabs()) this.fillRows();
+    });
+  }
+  /** The chart's legend shows only while it fits on one line beside the top number. Returns false when that changed. */
+  measureLegend() {
+    const plot = this.renderRoot.querySelector(".chart .look-plot");
+    const legend = plot?.querySelector(".look-legend");
+    if (!plot || !legend) return true;
+    const top = plot.querySelector(".scale.top");
+    const room = plot.clientWidth - 2 * PLATE_GAP_PX - (top ? top.offsetWidth + 2 * PLATE_GAP_PX : 0);
+    const fits = legend.scrollWidth <= room + SLACK_PX;
+    if (fits === this.legendFits) return true;
+    this.legendFits = fits;
+    return false;
   }
   /**
-   * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
-   * with `row_step: half`, up to the limit of a card that grows up to one. The room left over goes to the chart, or with
-   * no chart between the parts.
+   * Picks what the tabs show, from widths measured whatever they show now: a name stays measurable while hidden, and
+   * the chosen tab's bolder name is counted for every tab, so choosing one never changes what they show. Returns false
+   * when that changed.
+   */
+  measureTabs() {
+    const tabs = this.renderRoot.querySelector(".tabs");
+    const buttons = [...tabs?.querySelectorAll("button") ?? []];
+    if (!tabs || !buttons.length) return true;
+    const names = buttons.map((button) => button.querySelector(".tab-name")?.getBoundingClientRect().width ?? 0);
+    const room = tabs.clientWidth + SLACK_PX;
+    const width = (name) => buttons.reduce((sum, _2, i8) => sum + TAB_PAD_PX + name(i8), 0) + (buttons.length - 1) * TAB_GAP_PX;
+    const bold = (i8) => names[i8] * BOLD_ROOM;
+    const show = width((i8) => TAB_ICON_PX + TAB_ICON_GAP_PX + bold(i8)) <= room ? "both" : width(bold) <= room ? "names" : "icons";
+    if (show === this.tabsShow) return true;
+    this.tabsShow = show;
+    return false;
+  }
+  /**
+   * A value against the card's right edge ends with its last stroke there, pulled out by the room its font leaves after
+   * its last character, as card-look.md has it.
+   */
+  alignEnds() {
+    const context = document.createElement("canvas").getContext("2d");
+    for (const end of this.renderRoot.querySelectorAll(".look-header .reading, .row .power, .row .energy, .kv .value")) {
+      end.style.removeProperty("margin-inline-end");
+      const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
+      let last;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.textContent?.trim()) last = node;
+      }
+      const text = last?.textContent?.trimEnd() ?? "";
+      if (!context || !last?.parentElement || !text) continue;
+      const range = document.createRange();
+      range.setStart(last, text.length - 1);
+      range.setEnd(last, text.length);
+      const style = getComputedStyle(last.parentElement);
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = range.getBoundingClientRect().width - context.measureText(text.slice(-1)).actualBoundingBoxRight;
+      if (room > 0) end.style.marginInlineEnd = `${-room}px`;
+    }
+  }
+  /**
+   * Following its content in a sections view, the card ends on a whole row. Its list scrolls past `list_rows`, and gets
+   * what the whole row leaves over then. Otherwise that goes to the chart, or with no chart under the list. With the
+   * extras in tabs the list is always `list_rows` high, so the card keeps its height whichever tab is open. The height is
+   * the one the card comes to once its fold has slid, so it slides there with it.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
-    if (!card || !card.clientWidth) return;
-    const scale = drawnScale(card);
-    const width = Math.round(card.getBoundingClientRect().width / scale);
-    if (width !== this.width) this.width = width;
-    const limit = fillLimit(this.config ?? {}, this.layout, this.minimumHeight());
-    const held = !limit && Boolean(this.heightStyle());
-    if (!limit && !held) {
-      if (this.filled) this.filled = 0;
-      if (this.spare) this.spare = 0;
+    const list = card?.querySelector(":scope > .list");
+    if (!card || !list) return;
+    const body = list.firstElementChild;
+    const rows = [...list.querySelectorAll(".main, .kv")].filter((row) => !row.closest(".fold-body:not(.open)")).length;
+    const gaps = Math.max(0, [...body?.children ?? []].filter((part) => part.getBoundingClientRect().height > 0).length - 1);
+    const content = (body?.getBoundingClientRect().height ?? 0) + this.foldChange(list) - rows * 2 * this.stretch - gaps * this.loose;
+    if (this.layout !== "grid" || this.heightStyle() !== "") {
+      card.style.minHeight = "";
+      list.style.removeProperty("max-height");
+      list.style.removeProperty("min-height");
+      this.setSpare(0);
+      const listStyle = getComputedStyle(list);
+      const room = list.clientHeight - px(listStyle.paddingTop) - px(listStyle.paddingBottom);
+      const stretch2 = this.heightStyle() !== "" ? squeezed(content - room, rows) : 0;
+      this.setStretch(stretch2);
+      this.setLoose(0);
+      this.setLead(0);
       return;
     }
+    const box = card.getBoundingClientRect();
     const style = getComputedStyle(card);
-    let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
-    const parts = [...card.querySelectorAll(CARD_PARTS)];
-    const tabs = card.querySelector(":scope > .tabs");
-    const tabsHeight = tabs ? Math.ceil(tabs.getBoundingClientRect().height / scale + px(style.rowGap)) : TABS_PX;
-    if (tabsHeight !== this.tabsHeight) this.tabsHeight = tabsHeight;
-    for (const part of parts) {
-      const partStyle = getComputedStyle(part);
-      const inner = part.classList.contains("list") ? part.firstElementChild : null;
-      const height = part.classList.contains("list") ? (inner?.getBoundingClientRect().height ?? 0) / scale + this.foldChange(part, scale) : part.classList.contains("chart") ? (
-        // The chart has grown by the spare room given to it, which is no content of its own.
-        part.getBoundingClientRect().height / scale - this.spare
-      ) : part.getBoundingClientRect().height / scale;
-      content += px(partStyle.marginTop) + height + px(partStyle.marginBottom);
+    const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
+    const listBox = list.getBoundingClientRect();
+    const most = listHeight(this.config ?? {});
+    const tabbed = card.classList.contains("tabbed");
+    const tall = tabbed ? Math.max(content, most) : content;
+    const rest2 = listBox.top - box.top - this.spare - this.lead + foot - SLACK_PX;
+    const fill = filledHeights(rest2, tall, most);
+    const fewer = fill.card - ROW_STEP_PX;
+    if (!tabbed && fill.list === void 0 && fewer >= rowsHeight(minRows(this.config ?? {})) && squeezed(rest2 + tall - fewer, rows) < 0) {
+      fill.card = fewer;
     }
-    content += Math.max(0, parts.length - 1) * px(style.rowGap);
-    if (held) {
-      const spare2 = heldSpare(card.getBoundingClientRect().height / scale, content);
-      if (this.filled) this.filled = 0;
-      if (spare2 !== this.spare) this.spare = spare2;
-      return;
+    card.style.minHeight = `${fill.card}px`;
+    list.style.minHeight = tabbed ? `${most}px` : "";
+    const floor = (value) => Math.max(0, Math.floor(value * 64) / 64);
+    const charted = card.classList.contains("charted");
+    let left;
+    if (fill.list === void 0) {
+      list.style.removeProperty("max-height");
+      left = fill.card - rest2 - tall;
+      const spare = charted ? floor(left - 0.5) : 0;
+      this.setSpare(spare);
+      if (charted && left > 0) left = 0;
+    } else {
+      list.style.maxHeight = `${fill.list}px`;
+      this.setSpare(0);
+      left = fill.list - tall;
     }
-    const filled = filledHeight(content, this.config ?? {}, limit);
-    const spare = spareRoom(filled, content);
-    if (filled !== this.filled) this.filled = filled;
-    if (spare !== this.spare) this.spare = spare;
+    const stretch = left < 0 ? squeezed(-left, rows) : !tabbed && rows && left > 0 ? Math.min(STRETCH_PX, floor((left - 0.5) / (2 * rows))) : 0;
+    this.setStretch(stretch);
+    const unused = !tabbed && fill.list === void 0 && left > 0 ? floor(left - rows * 2 * Math.max(0, stretch) - 0.5) : 0;
+    this.setLoose(gaps ? floor(unused / gaps) : 0);
+    this.setLead(gaps ? 0 : unused);
+  }
+  setLead(lead) {
+    this.lead = lead;
+    this.setVar("--pc-lead", lead);
+  }
+  setLoose(loose) {
+    this.loose = loose;
+    this.setVar("--pc-loose", loose);
+  }
+  // Set every time, as a card drawn anew, such as after the line's dialog, starts without them.
+  setSpare(spare) {
+    this.spare = spare;
+    this.setVar("--pc-spare", spare);
+  }
+  setStretch(stretch) {
+    this.stretch = stretch;
+    this.setVar("--pc-stretch", stretch);
+  }
+  setVar(name, value) {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (value) card?.style.setProperty(name, `${value}px`);
+    else card?.style.removeProperty(name);
   }
   /**
    * How much the fold will still grow or shrink before its slide ends, so the card is on its rows as a slide begins. Shut,
    * it ends at nothing, open at its content's height.
    */
-  foldChange(list, scale) {
-    const fold = list.querySelector(".fold");
+  foldChange(list) {
+    const fold = list.querySelector(".fold-body");
     if (!fold) return 0;
     const end = fold.classList.contains("open") ? fold.firstElementChild?.scrollHeight ?? 0 : 0;
-    return end - fold.getBoundingClientRect().height / scale;
+    return end - fold.getBoundingClientRect().height;
   }
   heightStyle() {
-    return heightStyle(this.config ?? {}, this.layout, this.minimumHeight());
-  }
-  cardStyle() {
-    const style = filledStyle(this.config ?? {}, this.layout, this.minimumHeight(), this.filled);
-    return [style, this.spare ? `--pc-spare: ${this.spare}px` : ""].filter(Boolean).join("; ");
+    return heightStyle(this.config ?? {}, this.layout);
   }
   render() {
     if (!this.config || !this.hass) return A;
+    return this.isLine ? this.renderLine() : this.renderFull();
+  }
+  renderFull() {
     const config = this.config;
     const now = Date.now();
     const all = this.consumers;
     const inRoom = this.room ? all.filter((c5) => c5.area === this.room) : all;
-    const extras = (config.extras ?? []).filter((extra) => EXTRAS.includes(extra));
+    const extras = EXTRAS.filter((extra) => config.extras?.includes(extra));
     const tabs = config.extras_position === "tabs" && extras.length > 0;
     const listed = config.show !== "none";
     const keys = [...listed ? ["list"] : [], ...tabs ? extras : []];
     const preset = config.default_tab === "consumers" ? "list" : config.default_tab;
     const tab = tabs ? [this.tab, preset].find((key) => key !== void 0 && keys.includes(key)) ?? keys[0] : "list";
     const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
-    const held = Boolean(this.heightStyle());
+    const held = this.heightStyle() !== "";
     const roomsScroll = held && config.rooms === "tiles";
-    const classes = [held && "held", config.chart && "charted", tabs && "tabbed", this.sliding && "sliding"].filter(Boolean).join(" ");
-    return b2`<ha-card class=${classes} style=${this.cardStyle()} @transitionend=${this.slid}>
+    const classes = [
+      "full",
+      held && "held",
+      config.chart && "charted",
+      tabs && "tabbed",
+      this.narrow && "narrow",
+      this.sliding && "look-sliding"
+    ].filter(Boolean);
+    const style = Object.fromEntries(
+      this.heightStyle().split(";").map((part) => part.split(":").map((side) => side.trim())).filter(([name, value]) => name && value)
+    );
+    return b2`<ha-card class=${classes.join(" ")} style=${o6(style)} @transitionend=${this.slid}>
             ${this.header(all, house)} ${config.chart ? this.chart(inRoom, now) : A} ${roomsScroll ? A : this.rooms(all)}
-            ${tabs ? b2`<div class="tabs side-scroll" role="tablist">
+            ${tabs ? b2`<div class="tabs look-side-scroll show-${this.tabsShow}" role="tablist">
                           ${keys.map(
       (key) => b2`<button
                                       role="tab"
                                       aria-selected=${tab === key}
                                       class=${tab === key ? "on" : ""}
+                                      title=${this.tabsShow === "icons" ? this.text(key === "list" ? "common.consumers" : `extras.${key}`) : A}
+                                      aria-label=${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}
                                       @click=${() => this.tab = key}
                                   >
-                                      ${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}
+                                      ${this.tabsShow === "names" ? A : b2`<ha-icon icon=${TAB_ICONS[key]}></ha-icon>`}
+                                      <span class="tab-name">${this.text(key === "list" ? "common.consumers" : `extras.${key}`)}</span>
                                   </button>`
     )}
                       </div>` : A}
-            <div class="list">
+            <div class="list look-scroll">
                 <div class="list-body">
                     ${roomsScroll ? this.rooms(all) : A}
                     ${tab === "list" ? listed ? this.list(inRoom, now) : A : b2`<div class="extra-tab">${this.extra(tab, all, now, house)}</div>`}
                     ${!tabs && extras.length ? b2`<div class="extras">
                                   ${extras.map(
-      (extra) => b2`<div class="extra">
-                                              <h3>${this.text(`extras.${extra}`)}</h3>
+      (extra) => b2`<div class="panel">
+                                              <div class="panel-name"><span>${this.text(`extras.${extra}`)}</span></div>
                                               ${this.extra(extra, all, now, house)}
                                           </div>`
     )}
                               </div>` : A}
                 </div>
             </div>
-            <div class="marker" hidden></div>
-            <div class="tip" role="tooltip" hidden></div>
+            ${this.tipParts()}
         </ha-card>`;
+  }
+  /** The hovered hour's line down a chart, and the popup with what was drawn in it. Drawn by hand, as they follow the pointer. */
+  tipParts() {
+    return b2`<div class="marker" hidden></div>
+            <div class="look-tip" role="tooltip" hidden></div>`;
+  }
+  /** The line: the draw now, the title and how many are in use under it, and the last 24 hours at its right. */
+  renderLine() {
+    const config = this.config;
+    const now = Date.now();
+    const all = this.consumers;
+    const total = totalPower(all);
+    const active = all.filter((c5) => c5.power !== null && c5.power >= idleBelow(config)).length;
+    const house = config.house_total ? watts(this.hass.states[config.house_total]) : null;
+    const title = this.titleText();
+    const sub = [
+      title,
+      this.format(this.text("common.active"), { count: active }),
+      house !== null && house > 0 ? this.format(this.text("common.of_home"), { share: Math.round(total / house * 100) }) : ""
+    ].filter(Boolean).join(" \xB7 ");
+    const width = this.narrow ? LINE_CHART_PX.narrow : LINE_CHART_PX.wide;
+    return b2`<ha-card class="line ${this.narrow ? "narrow" : ""}">
+            <div
+                class="look-line look-line-inset tap"
+                role="button"
+                tabindex="0"
+                aria-haspopup="dialog"
+                aria-label=${[this.power(total), sub].join(", ")}
+                @click=${this.openDialog}
+                @keydown=${(event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.openDialog();
+      }
+    }}
+            >
+                <span class="look-disc" style=${active ? "--look-state: var(--pc-data)" : ""}>
+                    <ha-icon icon=${config.icon ?? "mdi:flash"}></ha-icon>
+                </span>
+                <span class="line-text">
+                    <span class="look-line-main">${this.powerHtml(total)}</span>
+                    <span class="line-sub" title=${sub}>${sub}</span>
+                </span>
+                <span class="line-chart" style="width: ${width}px">${this.miniChart(all, now)}</span>
+            </div>
+            <dialog
+                class="look-dialog"
+                aria-label=${title || this.text("common.title")}
+                @close=${this.dialogClosed}
+                @click=${this.dialogClick}
+            ></dialog>
+            ${this.tipParts()}
+        </ha-card>`;
+  }
+  /** The line's chart: the consumers' last 24 hours against the home's, without numbers. */
+  miniChart(consumers, now) {
+    const { sums, house, max } = this.chartData(consumers, now);
+    const points = (values) => values.map((v3, i8) => `${(i8 / 23 * 100).toFixed(2)},${(30 - v3 / max * 28).toFixed(2)}`).join(" ");
+    return b2`<div class="look-plot" style="height: ${LINE_CHART_PX.height}px">
+            <svg
+                viewBox="0 0 100 30"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                @pointermove=${(event) => this.chartTip(event, now, sums, house, max, 28 / 30)}
+                @pointerleave=${this.hideTip}
+            >
+                ${house ? w`<polyline class="home" points="0,30 ${points(house)} 100,30" />` : A}
+                <polyline class="mine" points="0,30 ${points(sums)} 100,30" />
+            </svg>
+        </div>`;
+  }
+  stopFollowing() {
+    window.removeEventListener("resize", this.place);
+    window.removeEventListener("scroll", this.place, true);
   }
   /**
    * The popup over a chart of the last 24 hours: the hour nearest the pointer, what was drawn in it by `lines`, and a
    * line down the chart at that hour with a dot on each of its lines, at `dots` down from the top as a share of its
-   * height. A line's hours are its points, a row of blocks' hours its cells. Drawn by hand, not with the redraw of the
-   * card, as it follows every movement of the mouse.
+   * height. A line's hours are its points, a row of blocks' hours its cells. A mouse shows it as it moves, a touch pins
+   * it until a touch elsewhere.
    */
   tip(event, lines, dots = () => [], cells = false) {
     const card = this.renderRoot.querySelector("ha-card");
-    const tip = card?.querySelector(":scope > .tip");
+    const tip = card?.querySelector(":scope > .look-tip");
     const marker = card?.querySelector(":scope > .marker");
     const chart = event.currentTarget;
-    if (!card || !tip || !marker || event.pointerType === "touch") return;
+    if (!card || !tip || !marker) return;
+    if (event.pointerType === "touch") {
+      if (event.type !== "pointerdown") return;
+      this.pinned = chart;
+    } else if (event.type === "pointerdown") {
+      return;
+    }
     const box = chart.getBoundingClientRect();
     const left = box.left + chart.clientLeft;
     const width = chart.clientWidth || box.width;
@@ -2369,10 +3257,20 @@ var PowerConsumersCard = class extends i4 {
     marker.style.height = `${height}px`;
     marker.replaceChildren(
       document.createElement("span"),
-      ...dots(index).map((y3, i7) => Object.assign(document.createElement("b"), { className: i7 ? "second" : "", style: `top: ${y3}` }))
+      ...dots(index).map((y3, i8) => Object.assign(document.createElement("b"), { className: i8 ? "second" : "", style: `top: ${y3}` }))
     );
     marker.hidden = false;
-    tip.replaceChildren(...lines(index).map((line) => Object.assign(document.createElement("div"), { textContent: line })));
+    const { heading, rows } = lines(index);
+    const element = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+    tip.replaceChildren(
+      ...heading ? [element("div", "tip-heading", heading)] : [],
+      ...rows.map(([name, value, swatch]) => {
+        const line = element("div", "tip-line");
+        if (swatch) line.append(Object.assign(element("i", "swatch"), { style: `background: ${swatch}` }));
+        line.append(element("span", "tip-name", name), element("b", "", value));
+        return line;
+      })
+    );
     tip.hidden = false;
     const half = tip.offsetWidth / 2;
     tip.style.left = `${Math.min(cardBox.width - half - 4, Math.max(half + 4, x2))}px`;
@@ -2380,61 +3278,108 @@ var PowerConsumersCard = class extends i4 {
   }
   /** An hour of the last 24 by its place, the last being the hour under way. */
   hourLabel(now, index) {
-    return `${String(new Date(hourStart(now) - (23 - index) * HOUR_MS2).getHours()).padStart(2, "0")}:00`;
+    return new Intl.DateTimeFormat(this.language(), { hour: "2-digit", minute: "2-digit" }).format(
+      hourStart(now) - (23 - index) * HOUR_MS2
+    );
   }
+  /** The title, or none when it is set to spaces. Never set, it is the card's own. */
+  titleText() {
+    return (this.config?.title ?? this.text("common.title")).trim();
+  }
+  /**
+   * The header: the icon and the title with the draw now at the right, and how many are in use under it. With neither a
+   * title nor an icon the row stays for the draw now.
+   */
   header(all, house) {
     const config = this.config;
     const total = totalPower(all);
     const active = all.filter((c5) => c5.power !== null && c5.power >= idleBelow(config)).length;
-    const parts = [this.format(this.text("common.active"), { count: active })];
+    const parts = active ? [this.format(this.text("common.active"), { count: active })] : [];
     if (house !== null && house > 0) {
       parts.push(this.format(this.text("common.home_share"), { home: this.power(house), share: Math.round(total / house * 100) }));
     }
     const status = parts.join(" \xB7 ");
-    return b2`${config.title !== "" ? b2`<div class="hd">
-                          <div class="hd-title" title=${config.title ?? this.text("common.title")}>
-                              ${config.title ?? this.text("common.title")}
-                          </div>
-                          <div class="hd-total">${this.powerHtml(total)}</div>
-                      </div>` : A}
-            <div class="hd-sub" title=${status}>${status}</div>`;
+    const title = this.titleText();
+    return b2`<div class="look-header">
+                ${config.icon ? b2`<span class="look-disc" style=${active ? "--look-state: var(--pc-data)" : ""}
+                              ><ha-icon icon=${config.icon}></ha-icon
+                          ></span>` : A}
+                <span class="look-title" title=${title}>${title}</span>
+                <span class="reading">${this.powerHtml(total)}</span>
+            </div>
+            ${status ? b2`<div class="look-sub" title=${status}>${status}</div>` : A}`;
   }
-  /** The consumers' draw hour by hour over the last 24 hours, against the home's total when there is one. */
-  chart(consumers, now) {
+  /** The consumers' draw and the home's over the last 24 hours, and the top of a chart that holds both. */
+  chartData(consumers, now) {
     const config = this.config;
     const sums = Array.from({ length: 24 }, () => 0);
     for (const consumer of consumers) {
-      lastDay(this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map(), now, consumer.power).forEach((value, i7) => sums[i7] += value);
+      lastDay(this.hours.get(consumer.entity) ?? /* @__PURE__ */ new Map(), now, consumer.power).forEach((value, i8) => sums[i8] += value);
     }
     const house = config.house_total ? lastDay(this.hours.get(config.house_total) ?? /* @__PURE__ */ new Map(), now, watts(this.hass.states[config.house_total])) : void 0;
-    const max = Math.max(1, ...sums, ...house ?? []);
-    const points = (values) => values.map((v3, i7) => `${(i7 / 23 * 100).toFixed(2)},${(40 - v3 / max * 38).toFixed(2)}`).join(" ");
+    return { sums, house, max: Math.max(1, ...sums, ...house ?? []) };
+  }
+  /** The chart's popup, its dots where the lines are, which reach `height` of the plot at `top`. */
+  chartTip(event, now, sums, house, top, height = 1) {
+    this.tip(
+      event,
+      (i8) => ({
+        heading: this.hourLabel(now, i8),
+        rows: [
+          [this.text("common.chart_consumers"), this.power(sums[i8]), "var(--pc-data)"],
+          ...house ? [[this.text("common.chart_home"), this.power(house[i8]), "var(--pc-home)"]] : []
+        ]
+      }),
+      (i8) => [sums[i8], ...house ? [house[i8]] : []].map((v3) => `${(1 - v3 / top * height) * 100}%`)
+    );
+  }
+  /**
+   * The consumers' draw hour by hour over the last 24 hours, against the home's total when there is one: the scale's
+   * numbers on plates at its left, the legend at its top right while it fits, and the hours under it.
+   */
+  chart(consumers, now) {
+    const config = this.config;
+    const { sums, house, max } = this.chartData(consumers, now);
+    const rows = config.chart_rows ?? 1;
+    const plotPx = rows * ROW_STEP_PX - GAP_PX - AXIS_PX;
+    const step = niceStep(max);
+    const top = Math.ceil(max * 1.2 / step) * step;
+    const lines = Array.from({ length: Math.floor(top / step) - 1 }, (_2, i8) => (i8 + 1) * step);
+    const every = Math.max(1, Math.ceil(SCALE_ROOM_PX / (plotPx * (step / top))));
+    const numbered = lines.filter((value, i8) => (lines.length - 1 - i8) % every === 0 && (1 - value / top) * plotPx >= 8);
+    const points = (values) => values.map((v3, i8) => `${(i8 / 23 * 100).toFixed(2)},${(100 - v3 / top * 100).toFixed(2)}`).join(" ");
     const hourNow = new Date(now).getHours();
     const label = (back) => String((hourNow - back + 24) % 24).padStart(2, "0");
     return b2`<div class="chart">
-            <div class="legend">
-                <span><i class="mine"></i>${this.text("common.chart_consumers")}</span>
-                ${house ? b2`<span><i class="home"></i>${this.text("common.chart_home")}</span>` : A}
-            </div>
-            <svg
-                viewBox="0 0 100 40"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                @pointermove=${(event) => this.tip(
-      event,
-      (i7) => [
-        this.hourLabel(now, i7),
-        `${this.text("common.chart_consumers")} ${this.power(sums[i7])}`,
-        ...house ? [`${this.text("common.chart_home")} ${this.power(house[i7])}`] : []
-      ],
-      (i7) => [sums[i7], ...house ? [house[i7]] : []].map((v3) => `${(40 - v3 / max * 38) / 40 * 100}%`)
+            <div class="look-plot" style="height: calc(${plotPx}px + var(--pc-spare, 0px))">
+                <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    @pointermove=${(event) => this.chartTip(event, now, sums, house, top)}
+                    @pointerdown=${(event) => this.chartTip(event, now, sums, house, top)}
+                    @pointerleave=${this.hideTip}
+                >
+                    ${chartGrid(
+      100,
+      100,
+      lines.map((value) => 1 - value / top)
     )}
-                @pointerleave=${this.hideTip}
-            >
-                ${chartGrid(100, 40, [0.25, 0.5, 0.75])}
-                ${house ? w`<polyline class="home" points="0,40 ${points(house)} 100,40" />` : A}
-                <polyline class="mine" points="0,40 ${points(sums)} 100,40" />
-            </svg>
+                    ${house ? w`<polyline class="home" points="0,100 ${points(house)} 100,100" />` : A}
+                    <polyline class="mine" points="0,100 ${points(sums)} 100,100" />
+                </svg>
+                ${numbered.map(
+      (value, i8) => b2`<span
+                            class="look-plate scale ${i8 === numbered.length - 1 ? "top" : ""}"
+                            style="bottom: ${100 * value / top}%"
+                            >${this.scaleValue(value)}</span
+                        >`
+    )}
+                <span class="look-plate look-legend ${this.legendFits ? "" : "hidden"}">
+                    <span class="key"><i class="swatch" style="background: var(--pc-data)"></i>${this.text("common.chart_consumers")}</span>
+                    ${house ? b2`<span class="key"><i class="swatch" style="background: var(--pc-home)"></i>${this.text("common.chart_home")}</span>` : A}
+                </span>
+            </div>
             <div class="axis">
                 <span>${label(23)}</span><span>${label(17)}</span><span>${label(11)}</span><span>${label(5)}</span><span>${label(0)}</span>
             </div>
@@ -2447,13 +3392,17 @@ var PowerConsumersCard = class extends i4 {
     groups.sort((a3, b3) => totalPower(b3.consumers) - totalPower(a3.consumers));
     const pick = (area) => this.room = this.room === area ? void 0 : area;
     if (mode === "pills") {
-      return b2`<div class="rooms pills side-scroll">
-                <button class=${this.room ? "" : "on"} @click=${() => this.room = void 0}>
-                    ${this.text("common.all")}<b>${this.power(totalPower(all))}</b>
+      return b2`<div class="rooms look-pills look-side-scroll" role="group">
+                <button class="look-pill ${this.room ? "" : "on"}" aria-pressed=${!this.room} @click=${() => this.room = void 0}>
+                    ${this.text("common.all")}<span class="pill-value">${this.power(totalPower(all))}</span>
                 </button>
                 ${groups.map(
-        (g2) => b2`<button class=${this.room === g2.area ? "on" : ""} @click=${() => pick(g2.area)}>
-                            ${g2.name}<b>${this.power(totalPower(g2.consumers))}</b>
+        (g2) => b2`<button
+                            class="look-pill ${this.room === g2.area ? "on" : ""}"
+                            aria-pressed=${this.room === g2.area}
+                            @click=${() => pick(g2.area)}
+                        >
+                            ${g2.name}<span class="pill-value">${this.power(totalPower(g2.consumers))}</span>
                         </button>`
       )}
             </div>`;
@@ -2461,46 +3410,54 @@ var PowerConsumersCard = class extends i4 {
     return b2`<div class="rooms tiles">
             ${groups.map((g2) => {
       const drawing = [...g2.consumers].filter((c5) => (c5.power ?? 0) >= 1).sort((a3, b3) => (b3.power ?? 0) - (a3.power ?? 0));
-      return b2`<button class="tile ${this.room === g2.area ? "on" : ""}" @click=${() => pick(g2.area)}>
+      return b2`<button
+                    class="tile ${this.room === g2.area ? "on" : ""}"
+                    aria-pressed=${this.room === g2.area}
+                    @click=${() => pick(g2.area)}
+                >
                     <span class="tile-name"><span title=${g2.name ?? ""}>${g2.name}</span><span>${g2.consumers.length}</span></span>
                     <span class="tile-power">${this.powerHtml(totalPower(g2.consumers))}</span>
                     <span class="stack"
-                        >${drawing.map((c5, i7) => b2`<i style="flex: ${c5.power}; background: var(--pc-color-${i7 % 6})"></i>`)}</span
+                        >${drawing.map((c5, i8) => b2`<i style="flex: ${c5.power}; background: var(--pc-color-${i8 % 4})"></i>`)}</span
                     >
                 </button>`;
     })}
         </div>`;
   }
-  /** The rows: those shown, and the rest in a fold that slides open under them, behind the line that opens it. */
+  /** The rows: those shown, and the rest in a panel under them that folds open. */
   list(consumers, now) {
     const config = this.config;
-    if (!consumers.length) {
-      return b2`<div class="list-in"><div class="empty">${this.text("common.no_consumers")}</div></div>`;
-    }
+    if (!consumers.length) return b2`<div class="empty">${this.text("common.no_consumers")}</div>`;
     const ordered = sorted(consumers, config);
     const { shown, rest: rest2 } = split(ordered, config);
     const scale = Math.max(100, ...everyone(ordered).map((c5) => c5.power ?? 0));
     const withNested = (c5) => b2`${this.row(c5, scale, now)}${c5.children?.length ? this.nested(c5, scale, now) : A}`;
     const grouped = config.group_by_area && !this.room;
-    const rows = (list) => grouped ? byArea(list).map(
-      (g2) => b2`<div class="group">
-                                  <span>${g2.name ?? this.text("common.no_area")}</span><span>${this.power(totalPower(g2.consumers))}</span>
+    const areaTotals = new Map(byArea(ordered).map((g2) => [g2.area, totalPower(g2.consumers)]));
+    const rows = (list, inFold = false) => grouped ? byArea(list).map(
+      (g2) => b2`<div class="panel ${inFold ? "plain" : ""}">
+                              <div class="panel-name">
+                                  <span>${g2.name ?? this.text("common.no_area")}</span
+                                  ><span class="panel-value">${this.power(areaTotals.get(g2.area) ?? 0)}</span>
                               </div>
-                              ${c4(g2.consumers, (c5) => c5.entity, withNested)}`
+                              ${c4(g2.consumers, (c5) => c5.entity, withNested)}
+                          </div>`
     ) : c4(list, (c5) => c5.entity, withNested);
-    if (!rest2.length) return b2`<div class="list-in">${rows(shown)}</div>`;
+    if (!rest2.length) return b2`<div class="rows">${rows(shown)}</div>`;
     const fold = config.show === "fold";
-    const label = this.open ? this.text("common.show_less") : fold ? this.format(this.text("common.idle_count"), { count: rest2.length }) : this.format(this.text("common.show_all"), { count: ordered.length });
-    return b2`<div class="list-in">
-                ${rows(shown)}
-                <div class="fold ${this.open ? "open" : ""}" ?inert=${!this.open}>
-                    <div class="fold-in">${rows(rest2)}</div>
+    const label = fold ? this.format(this.text("common.idle_count"), { count: rest2.length }) : this.text(this.open ? "common.show_less" : "common.show_all").replace("{count}", String(ordered.length));
+    return b2`<div class="rows">${rows(shown)}</div>
+            <div class="panel fold ${this.open ? "open" : ""}">
+                <div class="fold-head">
+                    <button class="cover" aria-expanded=${this.open} aria-label=${label} @click=${this.toggleRest}></button>
+                    <span class="fold-label">${label}</span>
+                    ${fold ? b2`<span class="fold-total">${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest2)) })}</span>` : A}
+                    <span class="chev-end"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
                 </div>
-            </div>
-            <button class="rest ${fold ? "idle-line" : ""}" aria-expanded=${this.open} @click=${this.toggleRest}>
-                <span class="rest-label"><ha-icon class="chev ${this.open ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>${label}</span>
-                ${fold && !this.open ? b2`<span>${this.format(this.text("common.idle_total"), { power: this.power(totalPower(rest2)) })}</span>` : A}
-            </button>`;
+                <div class="fold-body ${this.open ? "open" : ""}" ?inert=${!this.open}>
+                    <div class="fold-in">${rows(rest2, true)}</div>
+                </div>
+            </div>`;
   }
   /** The consumers measured inside another, under it one row each, and a row for what it draws besides them. */
   nested(outer, scale, now) {
@@ -2538,14 +3495,18 @@ var PowerConsumersCard = class extends i4 {
     const toggleable = consumer.toggle && switchKnown;
     const on = switchKnown ? switchState.state === "on" : power !== null && power >= idleBelow(config);
     const iconState = switchState ?? this.hass.states[consumer.entity];
+    const graphTip = (cells, max) => (event) => {
+      if (event.pointerType === "touch" && event.type === "pointerdown") this.graphTouched = true;
+      this.dayTip(event, day, now, max, cells);
+    };
+    const softMax = Math.max(1, consumer.chartMax ?? config.chart_max ?? 0, ...day);
     const graph = config.row_style === "blocks" ? b2`<span
                       class="blocks"
-                      @pointermove=${(event) => this.dayTip(event, day, now, 0, true)}
+                      @pointermove=${graphTip(true, 0)}
+                      @pointerdown=${graphTip(true, 0)}
                       @pointerleave=${this.hideTip}
                       >${day.map((v3) => b2`<i style="background: ${this.heat(v3)}"></i>`)}</span
-                  >` : b2`${this.spark(day, now, consumer.chartMax ?? config.chart_max)}<span class="bar"
-                          ><i style="width: ${width}%"></i
-                      ></span>`;
+                  >` : b2`${this.spark(day, softMax, graphTip(false, softMax))}<span class="bar"><i style="width: ${width}%"></i></span>`;
     const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
     const button = config.toggles ? b2`<button
                   class="icon power-button ${on ? "on" : "off"} ${toggleable ? "" : "fixed"}"
@@ -2557,18 +3518,64 @@ var PowerConsumersCard = class extends i4 {
               >
                   ${icon}
               </button>` : b2`<span class="icon">${icon}</span>`;
-    return b2`<div class="row ${kind}">
-            ${button}
-            <button class="main" @click=${() => this.moreInfo(consumer.entity)}>
-                <span class="name" title=${consumer.name}>
-                    ${consumer.name}${consumer.areaName && this.showAreas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
-                </span>
-                <span class="power">${power === null ? "\u2013" : this.powerHtml(power)}</span>
-                <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
-                <span class="energy">${this.energy(energy)}</span>
-            </button>
-            ${this.cycle(consumer)}
+    const main = b2`<span class="name" title=${consumer.name}>
+                <span class="name-text">${consumer.name}</span>${consumer.areaName && this.showAreas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
+            </span>
+            <span class="power">${power === null ? "\u2013" : this.powerHtml(power)}</span>
+            <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
+            <span class="energy">${this.energy(energy)}</span>`;
+    return b2`<div class="row ${kind}">${button}${this.tappable(consumer.entity, main)}</div>
+            ${this.cycle(consumer)}`;
+  }
+  /** A row's texts and graph, which take tap, hold and double tap for its consumer, or the same with no tap. */
+  tappable(entity, content) {
+    if (!isTappable(this.config)) return b2`<div class="main">${content}</div>`;
+    const gestures = this.gesturesFor(entity);
+    return b2`<div
+            class="main tap"
+            role="button"
+            tabindex="0"
+            @pointerdown=${(event) => gestures.pointerDown(event)}
+            @pointerup=${() => gestures.pointerUp()}
+            @pointercancel=${() => {
+      this.graphTouched = false;
+      gestures.pointerUp();
+    }}
+            @pointerleave=${() => gestures.pointerUp()}
+            @click=${() => {
+      if (this.graphTouched) {
+        this.graphTouched = false;
+        gestures.pointerUp();
+        return;
+      }
+      gestures.click();
+    }}
+            @keydown=${(event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), gestures.click())}
+        >
+            ${content}
         </div>`;
+  }
+  gesturesFor(entity) {
+    let detector = this.gestures.get(entity);
+    if (!detector) {
+      detector = new GestureDetector(
+        () => this.config,
+        (gesture) => this.act(entity, gesture)
+      );
+      this.gestures.set(entity, detector);
+    }
+    return detector;
+  }
+  /** Home Assistant's own handler does what the configuration says, more-info by default. */
+  act(entity, gesture) {
+    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
+        bubbles: true,
+        composed: true
+      })
+    );
   }
   /**
    * A WashData appliance's cycle while it runs: its program, or its state without one, the time left, the phase and
@@ -2615,15 +3622,17 @@ var PowerConsumersCard = class extends i4 {
     if (!items.length) return b2`<div class="note">${this.text("extras.devices_none")}</div>`;
     return b2`${items.map(({ consumer, state }) => {
       const running = state.state === "on";
-      return b2`<button class="device ${running ? "running" : ""}" @click=${() => this.moreInfo(consumer.running)}>
-                <span class="icon"><ha-icon icon=${running ? "mdi:play-circle" : "mdi:stop-circle-outline"}></ha-icon></span>
-                <span class="device-text">
-                    <b>${consumer.name}</b>
-                    <span
-                        >${this.format(this.text(running ? "extras.running_since" : "extras.idle_since"), { time: this.since(state.last_changed) })}</span
-                    >
+      return b2`<button class="kv device ${running ? "running" : ""}" @click=${() => this.moreInfo(consumer.running)}>
+                <span class="kv-name">
+                    <span class="icon small"><ha-icon icon=${running ? "mdi:play-circle" : "mdi:stop-circle-outline"}></ha-icon></span>
+                    <span class="device-text">
+                        <b>${consumer.name}</b>
+                        <span
+                            >${this.format(this.text(running ? "extras.running_since" : "extras.idle_since"), { time: this.since(state.last_changed) })}</span
+                        >
+                    </span>
                 </span>
-                ${consumer.power !== null ? b2`<span class="power">${this.powerHtml(consumer.power)}</span>` : A}
+                ${consumer.power !== null ? b2`<span class="value">${this.powerHtml(consumer.power)}</span>` : A}
             </button>`;
     })}`;
   }
@@ -2636,7 +3645,11 @@ var PowerConsumersCard = class extends i4 {
                 <b>${this.powerHtml(total)}</b>
                 <span>${this.format(this.text("extras.baseline_year"), { energy: this.energy(total * 8760 / 1e3) })}</span>
             </div>
-            ${items.slice(0, 5).map((item) => b2`<div class="kv"><span>${item.consumer.name}</span><span>${this.power(item.watts)}</span></div>`)}`;
+            ${items.slice(0, 5).map(
+      (item) => b2`<div class="kv">
+                            <span class="kv-name">${item.consumer.name}</span><span class="value">${this.power(item.watts)}</span>
+                        </div>`
+    )}`;
   }
   /** The consumers' energy over the last 24 hours as a share of the home's, the largest by name. */
   shareExtra(all, now, house) {
@@ -2653,12 +3666,12 @@ var PowerConsumersCard = class extends i4 {
                 <span>${this.format(this.text("extras.share_of"), { mine: this.energy(mine), home: this.energy(home) })}</span>
             </div>
             <div class="share">
-                ${top.map((item, i7) => b2`<i style="width: ${item.energy / home * 100}%; background: var(--pc-color-${i7})"></i>`)}
-                <i style="width: ${others / home * 100}%; background: var(--pc-color-5)"></i>
+                ${top.map((item, i8) => b2`<i style="width: ${item.energy / home * 100}%; background: var(--pc-color-${i8})"></i>`)}
+                <i style="width: ${others / home * 100}%; background: var(--pc-color-rest)"></i>
             </div>
-            <div class="legend">
-                ${top.map((item, i7) => b2`<span><i style="background: var(--pc-color-${i7})"></i>${item.consumer.name}</span>`)}
-                <span><i style="background: var(--pc-color-5)"></i>${this.text("extras.others")}</span>
+            <div class="share-legend">
+                ${top.map((item, i8) => b2`<span><i style="background: var(--pc-color-${i8})"></i>${item.consumer.name}</span>`)}
+                <span><i style="background: var(--pc-color-rest)"></i>${this.text("extras.others")}</span>
             </div>`;
   }
   /**
@@ -2674,7 +3687,7 @@ var PowerConsumersCard = class extends i4 {
           items.push(
             b2`<button class="kv" @click=${() => this.moreInfo(consumer.entity)}>
                             <span class="kv-name"><ha-icon class="err" icon="mdi:alert-circle"></ha-icon>${consumer.name}</span
-                            ><span class="err">${this.text("common.unavailable")}</span>
+                            ><span class="value err">${this.text("common.unavailable")}</span>
                         </button>`
           );
         }
@@ -2690,7 +3703,7 @@ var PowerConsumersCard = class extends i4 {
                     <span class="kv-name"
                         ><ha-icon class="warn" icon=${up ? "mdi:trending-up" : "mdi:trending-down"}></ha-icon>${consumer.name}</span
                     >
-                    <span
+                    <span class="value"
                         >${this.format(this.text(up ? "extras.more_than_usual" : "extras.less_than_usual"), { percent: Math.round(Math.abs(ratio - 1) * 100) })}</span
                     >
                 </button>`
@@ -2698,34 +3711,34 @@ var PowerConsumersCard = class extends i4 {
     }
     return items.length ? b2`${items}` : b2`<div class="note">${this.text("extras.nothing_stands_out")}</div>`;
   }
-  /** The line of the last 24 hours, its top at the most drawn or at the consumer's soft maximum, whichever is higher. */
-  spark(values, now, softMax = 0) {
-    const max = Math.max(1, softMax, ...values);
-    const points = values.map((v3, i7) => `${(i7 / 23 * 60).toFixed(1)},${(17 - v3 / max * 15).toFixed(1)}`).join(" ");
+  /** The line of the last 24 hours, its top at `max`: the most drawn or the consumer's soft maximum, whichever is higher. */
+  spark(values, max, tip) {
+    const points = values.map((v3, i8) => `${(i8 / 23 * 60).toFixed(1)},${(17 - v3 / max * 15).toFixed(1)}`).join(" ");
     return b2`<svg
             class="spark"
             viewBox="0 0 60 18"
             preserveAspectRatio="none"
             aria-hidden="true"
-            @pointermove=${(event) => this.dayTip(event, values, now, max)}
+            @pointermove=${tip}
+            @pointerdown=${tip}
             @pointerleave=${this.hideTip}
         >
             ${chartGrid(60, 18, [0.5])}
             ${w`<polyline class="fill" points="0,18 ${points} 60,18" /><polyline class="line" points=${points} />`}
         </svg>`;
   }
-  /** An hour's colour in the blocks: none for nothing drawn, then the theme's accent, and warm from about 60 W up. */
+  /** An hour's colour in the blocks: none for nothing drawn, then the data's colour, and warm from about 60 W up. */
   heat(value) {
     if (value < 1) return "var(--pc-block-empty)";
     const t6 = Math.min(1, Math.log10(value) / Math.log10(1500));
-    return t6 < 0.55 ? `color-mix(in srgb, var(--pc-accent) ${Math.round((0.2 + t6 * 1.2) * 100)}%, transparent)` : `color-mix(in srgb, var(--pc-warm) ${Math.round(Math.min(1, 0.4 + (t6 - 0.55) * 1.4) * 100)}%, transparent)`;
+    return t6 < 0.55 ? `color-mix(in srgb, var(--pc-data) ${Math.round((0.2 + t6 * 1.2) * 100)}%, transparent)` : `color-mix(in srgb, var(--pc-warm) ${Math.round(Math.min(1, 0.4 + (t6 - 0.55) * 1.4) * 100)}%, transparent)`;
   }
   /** A row's popup, with a dot on its line scaled to `max`, or with none on its blocks. */
   dayTip(event, day, now, max, cells = false) {
     this.tip(
       event,
-      (i7) => [`${this.hourLabel(now, i7)} \xB7 ${this.power(day[i7])}`],
-      (i7) => cells ? [] : [`${(17 - day[i7] / max * 15) / 18 * 100}%`],
+      (i8) => ({ rows: [[this.hourLabel(now, i8), this.power(day[i8])]] }),
+      (i8) => cells ? [] : [`${(17 - day[i8] / max * 15) / 18 * 100}%`],
       cells
     );
   }
@@ -2744,17 +3757,18 @@ var PowerConsumersCard = class extends i4 {
   format(text, values) {
     return text.replace(/\{(\w+)\}/g, (match, key) => key in values ? String(values[key]) : match);
   }
-  number(value, digits) {
-    return new Intl.NumberFormat(this.language(), { maximumFractionDigits: digits }).format(value);
+  scaleValue(value) {
+    return formatScale(value, this.language());
   }
   power(value) {
-    return value >= 1e3 ? `${this.number(value / 1e3, 2)} kW` : `${this.number(value, value < 10 ? 1 : 0)} W`;
+    return formatPower(value, this.language());
   }
   powerHtml(value) {
-    return value >= 1e3 ? b2`${this.number(value / 1e3, 2)}<small class="unit">kW</small>` : b2`${this.number(value, value < 10 ? 1 : 0)}<small class="unit">W</small>`;
+    const [number, unit] = powerParts(value, this.language());
+    return b2`${number}<small class="unit">${unit}</small>`;
   }
   energy(kwh) {
-    return kwh < 0.1 ? `${this.number(kwh * 1e3, 0)} Wh` : `${this.number(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0)} kWh`;
+    return formatEnergy(kwh, this.language());
   }
   since(time) {
     const minutes = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 6e4));
@@ -2765,54 +3779,73 @@ var PowerConsumersCard = class extends i4 {
   }
   static get styles() {
     return [
+      lookHeader,
+      lookScroll,
+      lookPills,
+      lookPlot,
+      lookTip,
+      lookLine,
+      lookDialog,
       fadeStyles,
       sideScrollStyles,
       i`
                 :host {
-                    --pc-accent: var(--primary-color);
+                    /* What is drawn, and what is busy, is in the info colour. The primary colour is for what is chosen. */
+                    --pc-data: var(--info-color, #039be5);
                     --pc-warm: var(--warning-color, #ffa600);
-                    --pc-tile: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
+                    --pc-home: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                    --pc-tint: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                    --pc-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
                     --pc-block-empty: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
-                    /* The charts' faint ground and edge, so a flat line still reads as a chart. */
-                    --pc-chart-bg: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-                    --pc-chart-border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
-                    --pc-color-0: var(--primary-color);
-                    --pc-color-1: var(--info-color, #a58bff);
-                    --pc-color-2: var(--success-color, #43a047);
-                    --pc-color-3: var(--warning-color, #ffa600);
-                    --pc-color-4: var(--error-color, #db4437);
-                    --pc-color-5: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
+                    --pc-color-0: var(--pc-data);
+                    --pc-color-1: var(--success-color, #43a047);
+                    --pc-color-2: var(--warning-color, #ffa600);
+                    --pc-color-3: var(--error-color, #db4437);
+                    --pc-color-rest: color-mix(in srgb, var(--secondary-text-color) 55%, transparent);
                 }
                 ha-card {
                     position: relative;
                     display: flex;
                     flex-direction: column;
-                    gap: 8px;
-                    padding: 12px 12px 10px;
+                    gap: ${GAP_PX}px;
+                    padding: 16px;
                     box-sizing: border-box;
+                    /* Its own transition: all would animate every change in the card's size. */
                     transition: none;
                     container-type: inline-size;
-                    justify-content: space-between;
                 }
-                ha-card.charted,
-                ha-card.tabbed {
-                    justify-content: flex-start;
+                ha-card.narrow {
+                    padding: 12px;
+                    --look-pad: 12px;
                 }
-                /* Held, the list scrolls with a thin scrollbar, its room kept so the rows don't move when it shows. */
+                ha-card.line {
+                    padding: 0;
+                    overflow: visible;
+                }
                 ha-card.held .list {
                     flex: 1 1 0;
                     min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                    scrollbar-gutter: stable;
                 }
-                ha-card.held .list-body {
-                    padding-right: 6px;
+                .list::-webkit-scrollbar-track {
+                    margin-block: var(--pc-track-start, 0px) var(--pc-track-end, 0px);
+                }
+                /* A line's lit area and its focus ring reach 6 px past its text, so the list reaches as far into the card's
+                   padding, its content where it was. With 12 px of padding it keeps those 6 px before its bar too, where the
+                   look's scroller keeps 4. */
+                ha-card.narrow > .list {
+                    margin-inline-end: calc(-6px - var(--look-bar, 0px));
+                    padding-inline-end: 6px;
+                }
+                .list {
+                    min-height: 0;
+                    margin-top: var(--pc-lead, 0px);
+                    margin-inline-start: -6px;
+                    padding-inline-start: 6px;
                 }
                 .list-body {
                     display: flex;
                     flex-direction: column;
-                    gap: 8px;
+                    gap: calc(${GAP_PX}px + var(--pc-loose, 0px));
                 }
                 button {
                     font: inherit;
@@ -2825,62 +3858,55 @@ var PowerConsumersCard = class extends i4 {
                 }
                 small {
                     color: var(--secondary-text-color);
-                    font-weight: 500;
+                    font-weight: 400;
                 }
                 small.unit {
-                    margin-left: 2px;
+                    margin-inline-start: 2px;
                 }
-                .hd {
-                    display: flex;
-                    align-items: baseline;
-                    gap: 8px;
-                    min-width: 0;
+
+                /* The header's reading: the draw now. */
+                .reading {
+                    flex: none;
+                    font-size: 24px;
+                    line-height: 30px;
+                    font-weight: 500;
+                    white-space: nowrap;
                 }
-                .hd-title {
-                    flex: 1;
-                    font-size: 16px;
-                    font-weight: 600;
+                .reading small {
+                    font-size: 13px;
+                }
+                .look-sub {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
-                .hd-total {
-                    font-size: 20px;
-                    font-weight: 700;
-                    white-space: nowrap;
-                }
-                .hd-total small {
-                    font-size: 12px;
-                    margin-left: 2px;
-                }
-                .hd-sub {
-                    margin-top: -6px;
-                    font-size: 12px;
-                    color: var(--secondary-text-color);
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .tip {
-                    position: absolute;
-                    z-index: 2;
+
+                /* The popup and the hovered hour's line down the chart, with a dot on each of the chart's lines. */
+                .look-tip {
                     transform: translate(-50%, -100%);
-                    pointer-events: none;
-                    white-space: nowrap;
-                    padding: 4px 8px;
-                    border-radius: 6px;
-                    font-size: 12px;
-                    line-height: 1.4;
-                    background: var(--card-background-color, #fff);
-                    color: var(--primary-text-color);
-                    border: var(--pc-chart-border);
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
                 }
-                .tip[hidden],
+                .tip-heading {
+                    font-weight: 600;
+                }
+                .tip-line {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .tip-name {
+                    flex: 1;
+                    margin-inline-end: 10px;
+                }
+                .swatch {
+                    display: inline-block;
+                    flex: none;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 2px;
+                }
                 .marker[hidden] {
                     display: none;
                 }
-                /* The hovered hour's line down the chart and the dot on each of the chart's lines. */
                 .marker {
                     position: absolute;
                     z-index: 1;
@@ -2900,117 +3926,95 @@ var PowerConsumersCard = class extends i4 {
                     height: 7px;
                     margin-top: -3.5px;
                     border-radius: 50%;
-                    background: var(--pc-accent);
+                    background: var(--pc-data);
                     box-shadow: 0 0 0 2px var(--card-background-color, #fff);
                 }
                 .marker b.second {
                     background: var(--secondary-text-color);
                 }
-                .chart svg {
-                    display: block;
-                    box-sizing: border-box;
-                    background: var(--pc-chart-bg);
-                    border: var(--pc-chart-border);
-                    border-radius: 6px;
+
+                /* The chart. */
+                .chart .look-plot svg {
+                    position: absolute;
+                    inset: 0;
                     width: 100%;
-                    height: calc(${CHART_PX - 28}px + var(--pc-spare, 0px));
+                    height: 100%;
                 }
-                /* A faint grid behind the lines, in the 24 hours' chart and each row's. */
                 svg .grid {
                     stroke: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     stroke-width: 1;
                     vector-effect: non-scaling-stroke;
                 }
-                .chart polyline.mine {
-                    fill: color-mix(in srgb, var(--pc-accent) 25%, transparent);
-                    stroke: var(--pc-accent);
+                polyline.mine {
+                    fill: color-mix(in srgb, var(--pc-data) 25%, transparent);
+                    stroke: var(--pc-data);
                     stroke-width: 1.5;
                     vector-effect: non-scaling-stroke;
                 }
-                .chart polyline.home {
+                polyline.home {
                     fill: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
-                    stroke: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                    stroke: var(--pc-home);
                     stroke-width: 1;
                     vector-effect: non-scaling-stroke;
                 }
-                .legend {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 4px 12px;
-                    font-size: 11px;
-                    color: var(--secondary-text-color);
+                .scale {
+                    left: ${PLATE_GAP_PX}px;
+                    transform: translateY(50%);
+                    font-variant-numeric: tabular-nums;
                 }
-                .legend i {
-                    display: inline-block;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 2px;
-                    margin-right: 5px;
+                .look-legend {
+                    top: ${PLATE_GAP_PX}px;
+                    right: ${PLATE_GAP_PX}px;
                 }
-                .legend i.mine {
-                    background: var(--pc-accent);
+                /* Measured while hidden, so it comes back once it fits. */
+                .look-legend.hidden {
+                    visibility: hidden;
                 }
-                .legend i.home {
-                    background: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+                .key {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
                 }
                 .axis {
                     display: flex;
                     justify-content: space-between;
-                    font-size: 10px;
+                    height: ${AXIS_PX}px;
+                    font-size: 10.5px;
+                    line-height: ${AXIS_PX}px;
                     color: var(--secondary-text-color);
-                    margin-top: 2px;
                 }
-                .chart .legend {
-                    margin-bottom: 4px;
-                }
-                .pills {
-                    gap: 6px;
-                }
-                .pills button {
-                    flex: none;
-                    font-size: 12px;
-                    padding: 4px 10px;
-                    border-radius: 999px;
-                    background: var(--pc-tile);
+
+                /* The rooms. A pill carries its room's draw after its name. */
+                .pill-value {
+                    margin-inline-start: 5px;
                     color: var(--secondary-text-color);
-                    white-space: nowrap;
                 }
-                .pills button b {
-                    color: var(--primary-text-color);
-                    margin-left: 4px;
-                }
-                .pills button.on,
-                .pills button.on b {
-                    color: var(--pc-accent);
-                    background: color-mix(in srgb, var(--pc-accent) 18%, transparent);
-                }
-                .pills button.on b {
-                    background: none;
+                .look-pill.on .pill-value {
+                    color: inherit;
                 }
                 .tiles {
                     display: grid;
                     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-                    gap: 6px;
+                    gap: 8px;
                 }
                 .tile {
                     display: flex;
                     flex-direction: column;
-                    gap: 2px;
                     padding: 8px 10px;
                     border-radius: 12px;
-                    background: var(--pc-tile);
+                    background: var(--pc-tint);
                     border: 1px solid transparent;
                 }
                 .tile.on {
-                    border-color: var(--pc-accent);
+                    border-color: var(--primary-color);
                 }
                 .tile-name {
                     display: flex;
                     justify-content: space-between;
                     gap: 6px;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
-                    font-weight: 600;
                 }
                 .tile-name span:first-child {
                     overflow: hidden;
@@ -3018,121 +4022,203 @@ var PowerConsumersCard = class extends i4 {
                     white-space: nowrap;
                 }
                 .tile-power {
-                    font-size: 17px;
-                    font-weight: 700;
+                    font-size: 24px;
+                    line-height: 30px;
                 }
                 .tile-power small {
-                    font-size: 11px;
+                    font-size: 13px;
                 }
                 .stack,
                 .share {
                     display: flex;
-                    height: 5px;
+                    height: 4px;
                     gap: 1px;
-                    border-radius: 3px;
+                    margin-top: 4px;
+                    border-radius: 2px;
                     overflow: hidden;
-                    background: rgba(0, 0, 0, 0.2);
+                    background: var(--pc-track);
                 }
                 .stack i,
                 .share i {
                     display: block;
                     height: 100%;
+                    transition:
+                        flex-grow 0.6s ease-out,
+                        width 0.6s ease-out,
+                        background-color 0.6s ease-out;
                 }
                 .share {
                     height: 10px;
                     margin: 6px 0 4px;
+                    border-radius: 3px;
                 }
-                /* The divider is drawn inside the row, as a row that scrolls sideways clips what hangs below it. */
+
+                /* The tabs. The divider is drawn inside the row, as a row that scrolls sideways clips what hangs below it. */
                 .tabs {
                     gap: 4px;
                     box-shadow: inset 0 -1px var(--divider-color);
                 }
                 /* The tabs share the width when they fit, and keep to their text and scroll when they don't. */
-                .tabs.side-scroll > button {
+                .tabs.look-side-scroll > button {
                     flex: 1 0 auto;
                 }
                 .tabs button {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: ${TAB_ICON_GAP_PX}px;
                     font-size: 13px;
-                    padding: 6px 10px;
+                    line-height: 20px;
+                    padding: 6px ${TAB_PAD_PX / 2}px;
                     color: var(--secondary-text-color);
                     border-bottom: 2px solid transparent;
                 }
+                .tabs ha-icon {
+                    --mdc-icon-size: ${TAB_ICON_PX}px;
+                    display: flex;
+                    flex: none;
+                }
+                /* Hidden, the name keeps its width to be measured by. The button's label names the tab. */
+                .tabs.show-icons .tab-name {
+                    position: absolute;
+                    visibility: hidden;
+                    pointer-events: none;
+                }
+                .tabs.show-icons button {
+                    position: relative;
+                }
                 .tabs button.on {
-                    color: var(--pc-accent);
-                    border-color: var(--pc-accent);
-                    font-weight: 600;
+                    color: var(--primary-color);
+                    border-color: var(--primary-color);
+                    font-weight: 500;
                 }
-                .group {
-                    display: flex;
-                    justify-content: space-between;
-                    font-size: 11px;
-                    font-weight: 700;
-                    letter-spacing: 0.06em;
-                    text-transform: uppercase;
-                    color: var(--secondary-text-color);
-                    margin: 8px 2px 2px;
+
+                /* A named group is a panel, its rows under its name with a rule between them. */
+                .panel {
+                    border-radius: 10px;
+                    background: var(--pc-tint);
+                    padding: 8px 8px 2px;
                 }
-                .group:first-child {
-                    margin-top: 0;
+                .panel + .panel {
+                    margin-top: 10px;
                 }
-                /* The consumers measured inside another, set in under it. */
-                .nested {
-                    margin-left: 22px;
-                    padding-left: 8px;
-                    border-left: 1px solid var(--divider-color);
+                .panel.plain {
+                    background: none;
+                    padding: 0;
                 }
-                .row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    gap: 0 10px;
-                    padding-left: 2px;
-                }
-                /* A WashData appliance's cycle, under the row's texts, past its icon. */
-                /* It ends where the bar and the line do, short of the column of watts and energy, at least 5.2em of the 12 px energy wide, its 10 px gap and the row's 2 px padding. */
-                .cycle {
-                    flex: 1 0 100%;
-                    box-sizing: border-box;
-                    margin: 0 calc(5.2 * 12px + 12px) 6px 42px;
-                    max-width: calc(100% - 42px - 5.2 * 12px - 12px);
-                    padding: 6px 8px;
-                    border-radius: 8px;
-                    background: color-mix(in srgb, var(--pc-accent) 8%, transparent);
-                    display: flex;
-                    flex-direction: column;
-                    gap: 2px;
-                    font-size: 12px;
-                }
-                .cycle-top,
-                .cycle-sub {
+                .panel-name {
                     display: flex;
                     justify-content: space-between;
                     gap: 8px;
-                }
-                .cycle-top {
+                    padding-bottom: 6px;
+                    font-size: 14px;
+                    line-height: 20px;
                     font-weight: 600;
                 }
-                .cycle-left {
-                    color: var(--pc-accent);
-                    white-space: nowrap;
-                }
-                .cycle-sub {
+                .panel-value {
+                    font-weight: 400;
+                    font-size: 13px;
                     color: var(--secondary-text-color);
                 }
-                .cycle-bar {
-                    display: block;
-                    height: 4px;
-                    margin-top: 3px;
-                    border-radius: 2px;
-                    background: var(--pc-tile);
+                .panel .row + .row,
+                .panel .kv + .kv,
+                .panel .nested + .row {
+                    box-shadow: inset 0 1px var(--divider-color);
+                }
+                .extras {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+
+                /* The rest in a panel that folds open under the rows, behind a head as wide as it. */
+                .fold {
+                    padding: 0 8px;
+                }
+                .fold-head {
+                    position: relative;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    padding: 8px 0;
+                    font-size: 13px;
+                    line-height: 20px;
+                    color: var(--secondary-text-color);
+                }
+                .fold-head > :not(.cover) {
+                    pointer-events: none;
+                }
+                .cover {
+                    position: absolute;
+                    inset: 0 -8px;
+                    border-radius: 10px;
+                }
+                .fold-label {
+                    flex: 1;
+                    min-width: 0;
                     overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
                 }
-                .cycle-bar i {
-                    display: block;
-                    height: 100%;
-                    background: var(--pc-accent);
+                /* The arrow is narrower than its icon, so it stands in a box that clips: shut it ends 2 px short of the row's end. */
+                .chev-end {
+                    flex: none;
+                    width: 15px;
+                    display: flex;
+                    justify-content: flex-end;
+                    overflow: hidden;
+                    --mdc-icon-size: 20px;
                 }
-                .row .main {
+                .chev-end ha-icon {
+                    display: flex;
+                    transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .fold.open .chev-end ha-icon {
+                    transform: rotate(90deg);
+                }
+                .fold-body {
+                    display: grid;
+                    grid-template-rows: 0fr;
+                    min-width: 0;
+                    transition: grid-template-rows var(--ha-animation-duration-normal, 250ms) ease;
+                }
+                .fold-body.open {
+                    grid-template-rows: 1fr;
+                }
+                /* Clipped for the slide, it reaches as far as its rows' lit areas and focus rings, its rows where they were. */
+                .fold-in {
+                    min-height: 0;
+                    overflow: hidden;
+                    margin-inline: -6px;
+                    padding-inline: 6px;
+                }
+                .fold-body.open .fold-in {
+                    padding-bottom: 2px;
+                }
+                /* The rows the card fills change along with a slide, not on ha-card's own timing. */
+                ha-card.look-sliding,
+                .look-sliding :is(.main, .kv, .list-body, .list) {
+                    transition:
+                        min-height var(--ha-animation-duration-normal, 250ms) ease,
+                        padding var(--ha-animation-duration-normal, 250ms) ease,
+                        gap var(--ha-animation-duration-normal, 250ms) ease,
+                        margin-top var(--ha-animation-duration-normal, 250ms) ease;
+                }
+
+                /* The consumers measured inside another, set in under it. */
+                .nested {
+                    margin-inline-start: 16px;
+                    padding-inline-start: 15px;
+                    border-inline-start: 1px solid var(--divider-color);
+                }
+                .row {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                /* A row's texts and graph, which take the tap, lit inside 2 px of the row and 4 px past its texts. */
+                .main {
+                    position: relative;
                     flex: 1;
                     min-width: 0;
                     display: grid;
@@ -3140,8 +4226,17 @@ var PowerConsumersCard = class extends i4 {
                     grid-template-areas: "name power" "graph energy";
                     gap: 2px 10px;
                     align-items: center;
-                    padding: 6px 2px 6px 0;
-                    border-radius: 10px;
+                    padding: calc(5px + var(--pc-stretch, 0px)) 0;
+                }
+                .main::after {
+                    content: "";
+                    position: absolute;
+                    inset: 2px -4px;
+                    border-radius: 8px;
+                    pointer-events: none;
+                }
+                .main.tap {
+                    cursor: pointer;
                 }
                 .icon {
                     flex: none;
@@ -3149,78 +4244,91 @@ var PowerConsumersCard = class extends i4 {
                     width: 32px;
                     height: 32px;
                     border-radius: 50%;
-                    display: grid;
-                    place-items: center;
-                    background: var(--pc-tile);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     color: var(--state-icon-color);
                     --mdc-icon-size: 18px;
                     /* The icon's own line box, deep in its shadow root, would set it a pixel low in the circle. */
                     line-height: 0;
                 }
+                .icon.small {
+                    width: 28px;
+                    height: 28px;
+                    --mdc-icon-size: 16px;
+                }
                 .row.active .icon {
-                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
-                    color: var(--pc-accent);
+                    background: color-mix(in srgb, var(--pc-data) 16%, transparent);
+                    color: var(--pc-data);
                 }
                 .row.hot .icon {
                     background: color-mix(in srgb, var(--pc-warm) 16%, transparent);
                     color: var(--pc-warm);
                 }
                 .row.na .icon {
-                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
-                    color: var(--error-color);
+                    background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
+                    color: var(--error-color, #db4437);
                 }
-                /* The icon as the power button: green while the switch is on, the accent while it is off, faded without one. */
+                /* The icon as the power button: green while the switch is on, plain where it can't be turned. */
                 .row .power-button.on {
-                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
+                    background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent);
                     color: var(--success-color, #43a047);
                 }
-                .row .power-button.off {
-                    background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
-                    color: var(--pc-accent);
-                }
-                /* One that can't be turned keeps its state in its icon alone, on a plain circle, so a tinted circle means a button. */
                 .row .power-button.fixed {
-                    background: color-mix(in srgb, var(--secondary-text-color) 20%, transparent);
                     cursor: default;
                 }
+                /* The area and a badge go under the name when they don't fit beside it, so the name breaks only between words. */
                 .name {
                     grid-area: name;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    column-gap: 6px;
+                    min-width: 0;
                     font-size: 14px;
-                    font-weight: 600;
-                    overflow-wrap: break-word;
+                    line-height: 20px;
+                    font-weight: 500;
+                }
+                .name-text {
+                    min-width: 0;
+                    overflow-wrap: anywhere;
                 }
                 /* Held to a height, the card keeps its texts to one line, so its height depends on its width alone. */
                 ha-card.held .name {
+                    flex-wrap: nowrap;
+                }
+                ha-card.held .name-text {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
                 .name small {
+                    flex: none;
                     font-size: 12px;
-                    margin-left: 6px;
                 }
                 .badge {
-                    font-size: 11px;
-                    font-weight: 700;
-                    padding: 1px 6px;
+                    flex: none;
+                    font-size: 12px;
+                    line-height: 18px;
+                    font-weight: 400;
+                    padding: 0 8px;
                     border-radius: 999px;
-                    margin-left: 6px;
                 }
                 .badge.err {
-                    color: var(--error-color);
-                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
+                    color: var(--error-color, #db4437);
+                    background: color-mix(in srgb, var(--error-color, #db4437) 15%, transparent);
                 }
                 .power {
                     grid-area: power;
-                    font-size: 15px;
-                    font-weight: 700;
-                    text-align: right;
-                    font-variant-numeric: tabular-nums;
+                    justify-self: end;
+                    font-size: 14px;
+                    line-height: 20px;
+                    font-weight: 600;
                     white-space: nowrap;
                 }
                 .power small {
-                    font-size: 11px;
-                    margin-left: 2px;
+                    font-size: 12px;
                 }
                 .graph {
                     grid-area: graph;
@@ -3231,31 +4339,35 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .energy {
                     grid-area: energy;
+                    justify-self: end;
                     /* As wide as the widest usual figure, so every row's bar and line end at the same place. */
-                    min-width: 5.2em;
+                    min-width: 4.6em;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
-                    text-align: right;
+                    text-align: end;
                     white-space: nowrap;
-                    font-variant-numeric: tabular-nums;
                 }
+                /* The draw now, a progress line of 4 px under the 24 hours' line rather than a meter, as it is second to it. */
                 .bar {
                     flex: 1;
                     height: 4px;
                     border-radius: 2px;
-                    background: var(--pc-tile);
+                    background: var(--pc-track);
                     overflow: hidden;
                 }
                 .bar i {
                     display: block;
                     height: 100%;
                     border-radius: 2px;
-                    background: var(--pc-accent);
+                    background: var(--pc-data);
+                    transition:
+                        width 0.6s ease-out,
+                        background-color 0.6s ease-out;
                 }
                 .row.hot .bar i {
                     background: var(--pc-warm);
                 }
-                /* With a bar, the 24 hours' line takes the graph's whole width and the bar goes under it. */
                 .graph.stacked {
                     flex-direction: column;
                     align-items: stretch;
@@ -3269,16 +4381,16 @@ var PowerConsumersCard = class extends i4 {
                     box-sizing: border-box;
                     width: 100%;
                     height: 18px;
-                    background: var(--pc-chart-bg);
-                    border: var(--pc-chart-border);
+                    background: var(--pc-tint);
+                    border: 1px solid color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
                     border-radius: 4px;
                 }
                 .spark .fill {
-                    fill: color-mix(in srgb, var(--pc-accent) 12%, transparent);
+                    fill: color-mix(in srgb, var(--pc-data) 14%, transparent);
                 }
                 .spark .line {
                     fill: none;
-                    stroke: var(--pc-accent);
+                    stroke: var(--pc-data);
                     stroke-width: 1.4;
                     vector-effect: non-scaling-stroke;
                 }
@@ -3291,111 +4403,103 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .blocks i {
                     border-radius: 2px;
+                    transition: background-color 0.6s ease-out;
                 }
-                .rest {
+
+                /* A WashData appliance's cycle, under the row's texts, past its icon, ending where the bar and the line do. */
+                .cycle {
+                    box-sizing: border-box;
                     display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    padding: 8px 10px;
-                    border-radius: 10px;
-                    font-size: 13px;
-                    line-height: 18px;
-                    color: var(--pc-accent);
+                    flex-direction: column;
+                    gap: 2px;
+                    margin: 0 calc(4.6 * 12px + 10px) 6px 42px;
+                    padding: 6px 8px;
+                    border-radius: 8px;
+                    background: color-mix(in srgb, var(--pc-data) 10%, transparent);
+                    font-size: 12px;
+                    line-height: 16px;
                 }
-                .rest.idle-line {
+                .cycle-top,
+                .cycle-sub {
+                    display: flex;
+                    flex-wrap: wrap;
                     justify-content: space-between;
-                    background: var(--pc-tile);
+                    column-gap: 8px;
+                }
+                .cycle-top {
+                    font-weight: 600;
+                }
+                .cycle-left {
+                    color: var(--pc-data);
+                    font-weight: 500;
+                    white-space: nowrap;
+                }
+                .cycle-sub {
                     color: var(--secondary-text-color);
                 }
-                .rest-label {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 4px;
-                }
-                .chev {
-                    --mdc-icon-size: 18px;
-                    display: flex;
-                    transition: transform var(--ha-animation-duration-normal, 250ms) ease;
-                }
-                .chev.open {
-                    transform: rotate(180deg);
-                }
-                .fold {
-                    display: grid;
-                    grid-template-rows: 0fr;
-                    min-width: 0;
-                    transition: grid-template-rows var(--ha-animation-duration-normal, 250ms) ease;
-                }
-                .fold.open {
-                    grid-template-rows: 1fr;
-                }
-                .fold-in {
-                    min-height: 0;
+                .cycle-bar {
+                    display: block;
+                    height: 4px;
+                    margin-top: 3px;
+                    border-radius: 2px;
+                    background: var(--pc-track);
                     overflow: hidden;
                 }
-                /* The rows the card fills change along with a slide, not on ha-card's own timing. */
-                ha-card.sliding {
-                    transition: min-height var(--ha-animation-duration-normal, 250ms) ease;
+                .cycle-bar i {
+                    display: block;
+                    height: 100%;
+                    background: var(--pc-data);
+                    transition: width 0.6s ease-out;
                 }
-                @media (prefers-reduced-motion: reduce) {
-                    .fold,
-                    .chev,
-                    ha-card.sliding {
-                        transition: none;
-                    }
-                }
+
                 .empty,
                 .note {
                     color: var(--secondary-text-color);
                     font-size: 13px;
-                    padding: 6px 2px;
+                    line-height: 20px;
                 }
-                .extras {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 12px;
-                }
-                .extra {
-                    border-top: 1px solid var(--divider-color);
-                    padding-top: 8px;
-                }
-                .extra h3 {
-                    margin: 0 0 4px;
-                    font-size: 11px;
-                    font-weight: 700;
-                    letter-spacing: 0.06em;
-                    text-transform: uppercase;
-                    color: var(--secondary-text-color);
-                }
+
+                /* The extras' lines: a name and its value, lit on hover where they open something. */
                 .kv {
+                    position: relative;
                     display: flex;
+                    align-items: center;
                     justify-content: space-between;
                     gap: 8px;
                     box-sizing: border-box;
                     width: 100%;
-                    padding: 4px 2px;
+                    padding: calc(6px + var(--pc-stretch, 0px)) 0;
                     font-size: 13px;
+                    line-height: 20px;
                 }
-                .kv span:last-child {
+                button.kv::after {
+                    content: "";
+                    position: absolute;
+                    inset: 2px -4px;
+                    border-radius: 8px;
+                    pointer-events: none;
+                }
+                .kv .value {
                     font-weight: 600;
                     white-space: nowrap;
-                    font-variant-numeric: tabular-nums;
                 }
                 .kv-name {
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
                     min-width: 0;
-                    text-align: left;
+                    text-align: start;
                 }
                 .kv ha-icon {
                     --mdc-icon-size: 16px;
                     display: flex;
                     flex: none;
                 }
+                .kv-name .icon ha-icon {
+                    --mdc-icon-size: 16px;
+                }
                 .err {
-                    color: var(--error-color);
+                    color: var(--error-color, #db4437);
                 }
                 .warn {
                     color: var(--pc-warm);
@@ -3408,65 +4512,184 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .figure b {
                     font-size: 24px;
+                    line-height: 30px;
+                    font-weight: 500;
                 }
                 .figure b small {
-                    font-size: 12px;
+                    font-size: 13px;
                 }
                 .figure span {
                     color: var(--secondary-text-color);
                     font-size: 12px;
+                    line-height: 16px;
                 }
-                .device {
+                .share-legend {
                     display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    box-sizing: border-box;
-                    width: 100%;
-                    padding: 2px;
-                }
-                /* Running reads green like a switch that is on, stopped dimmed, as nothing here can be turned. */
-                .device .icon {
+                    flex-wrap: wrap;
+                    gap: 4px 12px;
+                    font-size: 11px;
+                    line-height: 18px;
                     color: var(--secondary-text-color);
                 }
+                .share-legend i {
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 2px;
+                    margin-inline-end: 5px;
+                }
                 .device.running .icon {
-                    background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent);
-                    color: var(--success-color, #43a047);
+                    background: color-mix(in srgb, var(--pc-data) 16%, transparent);
+                    color: var(--pc-data);
                 }
                 .device-text {
-                    flex: 1;
-                    min-width: 0;
                     display: flex;
                     flex-direction: column;
+                    min-width: 0;
                     font-size: 12px;
+                    line-height: 16px;
                     color: var(--secondary-text-color);
                 }
                 .device-text b {
                     font-size: 14px;
+                    line-height: 20px;
+                    font-weight: 500;
                     color: var(--primary-text-color);
                 }
-                /* A card under 280 px wide (254 of content, less its padding and border) drops the 24 hours' line and the area beside the name, for the name's room. */
+
+                /* The line, with the whole card in its dialog. */
+                .look-line.tap {
+                    cursor: pointer;
+                    border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+                }
+                .line-text {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    display: flex;
+                    flex-direction: column;
+                }
+                .line .look-line-main {
+                    line-height: 16px;
+                    font-weight: 500;
+                }
+                .line .look-line-main small {
+                    font-size: 13px;
+                }
+                .line-sub {
+                    margin-top: 2px;
+                    font-size: 12px;
+                    line-height: 14px;
+                    color: var(--secondary-text-color);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .line-chart {
+                    flex: none;
+                    margin-inline-start: auto;
+                }
+                .line-chart svg {
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                }
+                /* In the dialog the card shrinks to the dialog's height, and its list scrolls, never the dialog. */
+                :host([in-dialog]) {
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+                :host([in-dialog]) ha-card {
+                    flex: 0 1 auto;
+                    min-height: 0;
+                }
+                :host([in-dialog]) ha-card > * {
+                    flex-shrink: 0;
+                }
+                :host([in-dialog]) ha-card > .list {
+                    flex-shrink: 1;
+                }
+                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. */
+                .look-dialog {
+                    padding: 0;
+                    overflow: hidden;
+                    --ha-card-border-width: 0;
+                    --ha-card-box-shadow: none;
+                    --ha-card-background: transparent;
+                }
+
+                /* A card under 280 px wide (254 of content at its 12 px of padding) drops the 24 hours' line and the area
+                   beside the name, for the name's room. */
                 @container (max-width: 254px) {
                     .spark,
                     .name small {
                         display: none;
                     }
                     /* The name gets the row's width beside the icon, the watts and the energy go under it and the bar under them. */
-                    .row .main {
+                    .main {
                         grid-template-columns: auto minmax(0, 1fr);
                         grid-template-areas: "name name" "power energy" "graph graph";
                     }
-                    .row .power,
-                    .row .energy {
-                        text-align: left;
+                    .power,
+                    .energy {
+                        justify-self: start;
+                        text-align: start;
                     }
                     .cycle {
-                        margin-right: 0;
-                        max-width: calc(100% - 42px);
+                        margin-inline-end: 0;
                     }
                 }
-                button:focus-visible {
-                    outline: 2px solid var(--pc-accent);
+
+                button:focus-visible,
+                .main.tap:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
+                }
+                .main.tap:focus-visible,
+                .kv:focus-visible,
+                .cover:focus-visible,
+                .tabs button:focus-visible,
+                .look-line.tap:focus-visible {
                     outline-offset: -2px;
+                }
+
+                @media (hover: hover) {
+                    .main.tap:hover::after,
+                    button.kv:hover::after,
+                    .tile:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                    }
+                    /* The icon is filled already, so a power button answers with a ring. */
+                    .power-button:not(:disabled):hover {
+                        box-shadow: inset 0 0 0 1px var(--secondary-text-color);
+                    }
+                    .tabs button:not(.on):hover {
+                        color: var(--primary-text-color);
+                    }
+                    .fold-head:hover .chev-end,
+                    .fold-head:hover .fold-label {
+                        color: var(--primary-text-color);
+                    }
+                    .cycle:hover {
+                        background: color-mix(in srgb, var(--pc-data) 18%, transparent);
+                    }
+                    .look-line.tap:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                    }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .fold-body,
+                    .chev-end ha-icon,
+                    ha-card.look-sliding,
+                    .look-sliding :is(.main, .kv, .list-body, .list),
+                    .bar i,
+                    .stack i,
+                    .share i,
+                    .blocks i,
+                    .cycle-bar i {
+                        transition: none;
+                    }
                 }
             `
     ];
@@ -3495,22 +4718,50 @@ __decorateClass([
 ], PowerConsumersCard.prototype, "hours", 2);
 __decorateClass([
   r5()
-], PowerConsumersCard.prototype, "filled", 2);
+], PowerConsumersCard.prototype, "narrow", 2);
 __decorateClass([
   r5()
-], PowerConsumersCard.prototype, "spare", 2);
+], PowerConsumersCard.prototype, "legendFits", 2);
 __decorateClass([
   r5()
-], PowerConsumersCard.prototype, "width", 2);
+], PowerConsumersCard.prototype, "tabsShow", 2);
 __decorateClass([
   r5()
 ], PowerConsumersCard.prototype, "sliding", 2);
-__decorateClass([
-  r5()
-], PowerConsumersCard.prototype, "tabsHeight", 2);
-PowerConsumersCard = __decorateClass([
-  t3("power-consumers-card")
-], PowerConsumersCard);
+function minRows(config) {
+  if (config.layout === "line") return 1;
+  const tabs = config.extras_position === "tabs" && (config.extras?.length ?? 0) > 0;
+  const parts = [
+    LEAST.header,
+    ...config.chart ? [(config.chart_rows ?? 1) * ROW_STEP_PX - GAP_PX] : [],
+    ...config.rooms === "pills" ? [LEAST.pills] : [],
+    ...tabs ? [LEAST.tabs] : [],
+    LEAST.row
+  ];
+  const height = LEAST.padding + parts.reduce((sum, part) => sum + part, 0) + (parts.length - 1) * GAP_PX;
+  return (wholeRows(height) + GAP_PX) / ROW_STEP_PX;
+}
+if (!customElements.get("power-consumers-card")) {
+  customElements.define("power-consumers-card", PowerConsumersCard);
+  const registry = window;
+  registry.customCards = registry.customCards ?? [];
+  registry.customCards.push({
+    type: "power-consumers-card",
+    name: translate(browserLanguage(), "common.name"),
+    description: translate(browserLanguage(), "common.description"),
+    documentationURL: "https://github.com/jesmak/power-consumers-card",
+    preview: true
+  });
+  console.info(
+    `%c  POWER-CONSUMERS-CARD 
+%c  ${CARD_VERSION}    `,
+    "color: orange; font-weight: bold; background: black",
+    "color: white; font-weight: bold; background: dimgray"
+  );
+}
 export {
-  PowerConsumersCard
+  PowerConsumersCard,
+  minRows,
+  niceStep,
+  squeezed
 };

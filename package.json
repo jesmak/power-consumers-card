@@ -1,6 +1,6 @@
 {
     "name": "power-consumers-card",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "description": "Home Assistant dashboard card for what is drawing power: any power sensors, by room, with their draw now, the last 24 hours and the energy used",
     "keywords": [
         "home-assistant",
