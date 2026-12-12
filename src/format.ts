@@ -7,9 +7,16 @@ function fixed(value: number, digits: number, language: string): string {
     return new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
+/** The value as it shows with the decimals given, so the decimals and the unit are picked by what the figure rounds to. */
+function rounded(value: number, digits: number): number {
+    return Number(new Intl.NumberFormat("en", { maximumFractionDigits: digits, useGrouping: false }).format(value));
+}
+
 /** A draw as its number and its unit, for a unit set smaller than the number. */
 export function powerParts(watts: number, language: string): [string, string] {
-    return watts >= 1000 ? [fixed(watts / 1000, 2, language), "kW"] : [fixed(watts, watts < 10 ? 1 : 0, language), "W"];
+    if (rounded(watts, 1) < 10) return [fixed(watts, 1, language), "W"];
+    if (rounded(watts, 0) < 1000) return [fixed(watts, 0, language), "W"];
+    return [fixed(watts / 1000, 2, language), "kW"];
 }
 
 export function formatPower(watts: number, language: string): string {
@@ -17,8 +24,9 @@ export function formatPower(watts: number, language: string): string {
 }
 
 export function formatEnergy(kwh: number, language: string): string {
-    if (kwh < 0.1) return `${fixed(kwh * 1000, 0, language)} Wh`;
-    return `${fixed(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0, language)} kWh`;
+    if (rounded(kwh * 1000, 0) < 100) return `${fixed(kwh * 1000, 0, language)} Wh`;
+    const digits = rounded(kwh, 2) < 10 ? 2 : rounded(kwh, 1) < 100 ? 1 : 0;
+    return `${fixed(kwh, digits, language)} kWh`;
 }
 
 export function formatScale(watts: number, language: string): string {

@@ -25,6 +25,7 @@ import {
     typedOnly,
 } from "./editor-parts";
 import type { ItemRow, Text } from "./editor-parts";
+import { formatPower } from "./format";
 import type { HomeAssistant } from "./hass";
 import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
@@ -266,7 +267,13 @@ export class PowerConsumersCardEditor extends LitElement {
         const items = this.items;
         const hidden = new Set(config.exclude ?? []);
         const name = (state: Parameters<typeof deviceName>[1], shared: boolean) => deviceName(hass, state, shared);
-        const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
+        // A row is named as the card names it, where a device's hidden consumers don't count. A hidden one is named as it
+        // would be shown.
+        const shown = new Map(everyone(consumersOf(hass, config, name)).map((c) => [c.entity, c.name]));
+        const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name)).map((c) => ({
+            ...c,
+            name: shown.get(c.entity) ?? c.name,
+        }));
         // In the areas' order and then those added on their own, so a row stays where it was when its settings change.
         const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c) => c.entity);
         const fromAreas = new Set(areaOrder);
@@ -284,7 +291,7 @@ export class PowerConsumersCardEditor extends LitElement {
                 c.inside && nested.has(c.entity)
                     ? this.format("editor.consumer_inside", { name: all.find((o) => o.entity === c.inside)?.name ?? c.inside })
                     : c.areaName;
-            const watts = c.power === null ? this.text("common.unavailable") : `${Math.round(c.power * 10) / 10} W`;
+            const watts = c.power === null ? this.text("common.unavailable") : formatPower(c.power, this.language());
             const sub = off
                 ? this.text("editor.consumer_hidden")
                 : [watts, where, edited ? this.text("editor.consumer_edited") : "", single ? this.text("editor.consumer_single") : ""]

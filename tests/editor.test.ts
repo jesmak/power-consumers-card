@@ -25,6 +25,11 @@ describe("the editor's form", () => {
         expect(configFromForm(data, base)).toEqual({ ...base, chart: true, chart_rows: 2, show: "none", extras: ["share"] });
     });
 
+    it("keeps the extras in their fixed order, whatever order they were ticked in", () => {
+        const data = { ...formData(base), shown: ["list", "devices", "share"] };
+        expect(configFromForm(data, base).extras).toEqual(["share", "devices"]);
+    });
+
     it("keeps the hidden list's and rooms' settings, so ticking them again finds them", () => {
         const before = { ...base, show: "top" as const, count: 3, sort: "fixed" as const, rooms: "tiles" as const };
         const unticked = { ...formData(before), shown: [] };

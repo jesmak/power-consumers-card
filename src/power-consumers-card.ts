@@ -135,6 +135,72 @@ export function squeezed(over: number, rows: number): number {
 
 const px = (value: string) => parseFloat(value) || 0;
 
+/** What the card measured of itself, without what the last plan added. */
+export interface FillInput {
+    /** The card's height down to its list, and its foot under it. */
+    rest: number;
+    /** The list's content. */
+    content: number;
+    /** The list's greatest height, `list_rows`. */
+    most: number;
+    /** The rows and lines whose padding stretches or squeezes. */
+    rows: number;
+    /** The gaps between the list's parts. */
+    gaps: number;
+    tabbed: boolean;
+    charted: boolean;
+    /** The card's height at its least rows. */
+    least: number;
+}
+
+/** Where a card that follows its content puts what its last whole row leaves over. */
+export interface FillPlan {
+    card: number;
+    /** The list's height, when it is set: a list over `list_rows`, or one in tabs. */
+    list?: number;
+    /** The chart's growth. */
+    spare: number;
+    /** Each row's padding's growth a side, or a squeeze when negative. */
+    stretch: number;
+    /** Each gap's growth between the list's parts. */
+    loose: number;
+    /** The room above a list of one part. */
+    lead: number;
+}
+
+/** Rounded down to the 1/64 px a browser lays out in. */
+const floor64 = (value: number) => Math.max(0, Math.floor(value * 64) / 64);
+
+/**
+ * The card's plan on whole rows. The room left over goes to the chart, or without one to the rows' padding, up to
+ * STRETCH_PX a side, and what they can't take between the list's parts, or above a list of one part. Half a pixel is left
+ * unplaced, so it can't feed back. A card a few pixels over a whole row takes a row less and squeezes its rows. With the
+ * extras in tabs the list is as high on every tab, and only a list a few pixels over it squeezes.
+ */
+export function fillPlan(input: FillInput): FillPlan {
+    const { rest, content, most, rows, gaps, tabbed, charted, least } = input;
+    const none = { spare: 0, stretch: 0, loose: 0, lead: 0 };
+    if (tabbed) {
+        const card = filledHeights(rest, Math.max(content, most), most).card;
+        const list = card - rest;
+        return { ...none, card, list, stretch: squeezed(content - list, rows) };
+    }
+    const fill = filledHeights(rest, content, most);
+    const fewer = fill.card - ROW_STEP_PX;
+    if (fill.list === undefined && fewer >= least && squeezed(rest + content - fewer, rows) < 0) {
+        return { ...none, card: fewer, stretch: squeezed(rest + content - fewer, rows) };
+    }
+    if (fill.list !== undefined) {
+        const left = fill.list - content;
+        return { ...none, card: fill.card, list: fill.list, stretch: left < 0 ? squeezed(-left, rows) : 0 };
+    }
+    const left = fill.card - rest - content;
+    if (charted) return { ...none, card: fill.card, spare: floor64(left - 0.5) };
+    const stretch = rows ? Math.min(STRETCH_PX, floor64((left - 0.5) / (2 * rows))) : 0;
+    const unused = floor64(left - rows * 2 * stretch - 0.5);
+    return { ...none, card: fill.card, stretch, loose: gaps ? floor64(unused / gaps) : 0, lead: gaps ? 0 : unused };
+}
+
 /** A step for a chart's scale that gives about three lines: 1, 2, 2.5 or 5 times a power of ten. */
 export function niceStep(max: number): number {
     const rough = Math.max(1, max) / 3;
@@ -184,7 +250,14 @@ export class PowerConsumersCard extends LitElement {
     private fetching = false;
     private timer?: number;
     private frame?: number;
-    private readonly resizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => this.measureSoon());
+    private readonly resizes =
+        typeof ResizeObserver === "undefined"
+            ? undefined
+            : new ResizeObserver(() => {
+                  // While the fold slides, the gaps and padding are on their way, so the card measures at the toggle and once
+                  // the slide has ended, not every frame between.
+                  if (!this.sliding) this.measureSoon();
+              });
     private consumers: Consumer[] = [];
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     private showAreas = false;
@@ -445,10 +518,9 @@ export class PowerConsumersCard extends LitElement {
     }
 
     /**
-     * Following its content in a sections view, the card ends on a whole row. Its list scrolls past `list_rows`, and gets
-     * what the whole row leaves over then. Otherwise that goes to the chart, or with no chart under the list. With the
-     * extras in tabs the list is always `list_rows` high, so the card keeps its height whichever tab is open. The height is
-     * the one the card comes to once its fold has slid, so it slides there with it.
+     * Following its content in a sections view, the card ends on a whole row, by `fillPlan`. It measures itself without
+     * what the last plan added, at the height it comes to once its fold has slid, so it slides there with it. Held to a
+     * height, the list has the room left and its rows squeeze into it when they are a few pixels over.
      */
     private fillRows(): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
@@ -477,52 +549,30 @@ export class PowerConsumersCard extends LitElement {
         const box = card.getBoundingClientRect();
         const style = getComputedStyle(card);
         const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
-        const listBox = list.getBoundingClientRect();
-        const most = listHeight(this.config ?? {});
-        const tabbed = card.classList.contains("tabbed");
-        const tall = tabbed ? Math.max(content, most) : content;
-        // The chart has grown by the room given to it, which is no content of its own.
-        const rest = listBox.top - box.top - this.spare - this.lead + foot - SLACK_PX;
-        const fill = filledHeights(rest, tall, most);
-        // A card a few pixels over its last whole row takes a row less and squeezes its rows, rather than leaving most of a
-        // row empty under them. With the extras in tabs the list keeps its height, which its rows can't make less.
-        const fewer = fill.card - ROW_STEP_PX;
-        if (
-            !tabbed &&
-            fill.list === undefined &&
-            fewer >= rowsHeight(minRows(this.config ?? {})) &&
-            squeezed(rest + tall - fewer, rows) < 0
-        ) {
-            fill.card = fewer;
-        }
-        card.style.minHeight = `${fill.card}px`;
-        list.style.minHeight = tabbed ? `${most}px` : "";
-        // Rounded down to the 1/64 px a browser lays out in, and half a pixel left unplaced, so it can't feed back.
-        const floor = (value: number) => Math.max(0, Math.floor(value * 64) / 64);
-        const charted = card.classList.contains("charted");
-        // What the list's room leaves under its rows: the whole row's, or the list's held height's when it all fits there.
-        let left: number;
-        if (fill.list === undefined) {
+        // The chart has grown by the room given to it, and the list moved down by the lead, which are no content.
+        const rest = list.getBoundingClientRect().top - box.top - this.spare - this.lead + foot - SLACK_PX;
+        const plan = fillPlan({
+            rest,
+            content,
+            most: listHeight(this.config ?? {}),
+            rows,
+            gaps,
+            tabbed: card.classList.contains("tabbed"),
+            charted: card.classList.contains("charted"),
+            least: rowsHeight(minRows(this.config ?? {})),
+        });
+        card.style.minHeight = `${plan.card}px`;
+        if (plan.list === undefined) {
             list.style.removeProperty("max-height");
-            left = fill.card - rest - tall;
-            const spare = charted ? floor(left - 0.5) : 0;
-            this.setSpare(spare);
-            if (charted && left > 0) left = 0;
+            list.style.removeProperty("min-height");
         } else {
-            list.style.maxHeight = `${fill.list}px`;
-            this.setSpare(0);
-            left = fill.list - tall;
+            list.style.maxHeight = `${plan.list}px`;
+            list.style.minHeight = card.classList.contains("tabbed") ? `${plan.list}px` : "";
         }
-        // Otherwise the rows take it, up to STRETCH_PX each above and below, and what is left stays under them. A list a few
-        // pixels over its room squeezes its rows instead.
-        const stretch =
-            left < 0 ? squeezed(-left, rows) : !tabbed && rows && left > 0 ? Math.min(STRETCH_PX, floor((left - 0.5) / (2 * rows))) : 0;
-        this.setStretch(stretch);
-        // What the rows can't take goes between the list's parts, so the last of them ends at the card's foot, or above a
-        // list of one part, such as the line of idle consumers alone.
-        const unused = !tabbed && fill.list === undefined && left > 0 ? floor(left - rows * 2 * Math.max(0, stretch) - 0.5) : 0;
-        this.setLoose(gaps ? floor(unused / gaps) : 0);
-        this.setLead(gaps ? 0 : unused);
+        this.setSpare(plan.spare);
+        this.setStretch(plan.stretch);
+        this.setLoose(plan.loose);
+        this.setLead(plan.lead);
     }
 
     private setLead(lead: number): void {
@@ -1029,7 +1079,8 @@ export class PowerConsumersCard extends LitElement {
         const scale = Math.max(100, ...everyone(ordered).map((c) => c.power ?? 0));
         const withNested = (c: Consumer) => html`${this.row(c, scale, now)}${c.children?.length ? this.nested(c, scale, now) : nothing}`;
         const grouped = config.group_by_area && !this.room;
-        // An area's panel shows the whole area's draw, as its tile does, its idle consumers folded away included.
+        // An area's panel shows the whole area's draw, as its tile does, its idle consumers folded away included. In the
+        // fold it shows none, as it would read as the sum of the idle rows under it, and the fold's line has theirs.
         const areaTotals = new Map(byArea(ordered).map((g) => [g.area, totalPower(g.consumers)]));
         const rows = (list: Consumer[], inFold = false) =>
             grouped
@@ -1038,7 +1089,7 @@ export class PowerConsumersCard extends LitElement {
                           html`<div class="panel ${inFold ? "plain" : ""}">
                               <div class="panel-name">
                                   <span>${g.name ?? this.text("common.no_area")}</span
-                                  ><span class="panel-value">${this.power(areaTotals.get(g.area) ?? 0)}</span>
+                                  >${inFold ? nothing : html`<span class="panel-value">${this.power(areaTotals.get(g.area) ?? 0)}</span>`}
                               </div>
                               ${repeat(g.consumers, (c) => c.entity, withNested)}
                           </div>`,
@@ -2274,9 +2325,14 @@ export class PowerConsumersCard extends LitElement {
                     flex-direction: column;
                     min-height: 0;
                 }
+                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. Set on the card, not on the
+                   dialog, whose own background reads the same variable. */
                 :host([in-dialog]) ha-card {
                     flex: 0 1 auto;
                     min-height: 0;
+                    --ha-card-border-width: 0;
+                    --ha-card-box-shadow: none;
+                    --ha-card-background: transparent;
                 }
                 :host([in-dialog]) ha-card > * {
                     flex-shrink: 0;
@@ -2284,13 +2340,9 @@ export class PowerConsumersCard extends LitElement {
                 :host([in-dialog]) ha-card > .list {
                     flex-shrink: 1;
                 }
-                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. */
                 .look-dialog {
                     padding: 0;
                     overflow: hidden;
-                    --ha-card-border-width: 0;
-                    --ha-card-box-shadow: none;
-                    --ha-card-background: transparent;
                 }
 
                 /* A card under 280 px wide (254 of content at its 12 px of padding) drops the 24 hours' line and the area

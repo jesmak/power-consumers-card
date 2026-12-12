@@ -1270,6 +1270,31 @@ var editorListStyle = /* @__PURE__ */ (() => i`
     }
 `)();
 
+// src/format.ts
+function fixed(value, digits, language) {
+  return new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+function rounded(value, digits) {
+  return Number(new Intl.NumberFormat("en", { maximumFractionDigits: digits, useGrouping: false }).format(value));
+}
+function powerParts(watts2, language) {
+  if (rounded(watts2, 1) < 10) return [fixed(watts2, 1, language), "W"];
+  if (rounded(watts2, 0) < 1e3) return [fixed(watts2, 0, language), "W"];
+  return [fixed(watts2 / 1e3, 2, language), "kW"];
+}
+function formatPower(watts2, language) {
+  return powerParts(watts2, language).join(" ");
+}
+function formatEnergy(kwh, language) {
+  if (rounded(kwh * 1e3, 0) < 100) return `${fixed(kwh * 1e3, 0, language)} Wh`;
+  const digits = rounded(kwh, 2) < 10 ? 2 : rounded(kwh, 1) < 100 ? 1 : 0;
+  return `${fixed(kwh, digits, language)} kWh`;
+}
+function formatScale(watts2, language) {
+  const format = (value) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  return watts2 >= 1e3 ? `${format(watts2 / 1e3)} kW` : `${format(watts2)} W`;
+}
+
 // src/list-size.ts
 var ROW_PX = 56;
 var ROW_GAP_PX = 8;
@@ -1857,7 +1882,11 @@ var PowerConsumersCardEditor = class extends i4 {
     const items = this.items;
     const hidden = new Set(config.exclude ?? []);
     const name = (state, shared) => deviceName(hass, state, shared);
-    const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name));
+    const shown = new Map(everyone(consumersOf(hass, config, name)).map((c5) => [c5.entity, c5.name]));
+    const found = everyone(consumersOf(hass, { ...config, exclude: [] }, name)).map((c5) => ({
+      ...c5,
+      name: shown.get(c5.entity) ?? c5.name
+    }));
     const areaOrder = consumersOf(hass, { ...config, entities: [], exclude: [] }, name).map((c5) => c5.entity);
     const fromAreas = new Set(areaOrder);
     const all = [
@@ -1871,7 +1900,7 @@ var PowerConsumersCardEditor = class extends i4 {
       const off = hidden.has(c5.entity);
       const edited = item && Object.keys(item).length > 1;
       const where = c5.inside && nested.has(c5.entity) ? this.format("editor.consumer_inside", { name: all.find((o7) => o7.entity === c5.inside)?.name ?? c5.inside }) : c5.areaName;
-      const watts2 = c5.power === null ? this.text("common.unavailable") : `${Math.round(c5.power * 10) / 10} W`;
+      const watts2 = c5.power === null ? this.text("common.unavailable") : formatPower(c5.power, this.language());
       const sub = off ? this.text("editor.consumer_hidden") : [watts2, where, edited ? this.text("editor.consumer_edited") : "", single ? this.text("editor.consumer_single") : ""].filter(Boolean).join(" \xB7 ");
       const open = this.open === c5.entity && !off;
       const label = this.text(single ? "editor.consumer_remove" : off ? "editor.consumer_show" : "editor.consumer_hide");
@@ -2148,25 +2177,6 @@ var ScrollFade = class {
     part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
   }
 };
-
-// src/format.ts
-function fixed(value, digits, language) {
-  return new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-}
-function powerParts(watts2, language) {
-  return watts2 >= 1e3 ? [fixed(watts2 / 1e3, 2, language), "kW"] : [fixed(watts2, watts2 < 10 ? 1 : 0, language), "W"];
-}
-function formatPower(watts2, language) {
-  return powerParts(watts2, language).join(" ");
-}
-function formatEnergy(kwh, language) {
-  if (kwh < 0.1) return `${fixed(kwh * 1e3, 0, language)} Wh`;
-  return `${fixed(kwh, kwh < 10 ? 2 : kwh < 100 ? 1 : 0, language)} kWh`;
-}
-function formatScale(watts2, language) {
-  const format = (value) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
-  return watts2 >= 1e3 ? `${format(watts2 / 1e3)} kW` : `${format(watts2)} W`;
-}
 
 // src/look.ts
 var lookHeader = /* @__PURE__ */ (() => i`
@@ -2677,6 +2687,30 @@ function squeezed(over, rows) {
   return -Math.min(SQUEEZE_PX, Math.ceil(over / (2 * rows) * 64) / 64);
 }
 var px = (value) => parseFloat(value) || 0;
+var floor64 = (value) => Math.max(0, Math.floor(value * 64) / 64);
+function fillPlan(input) {
+  const { rest: rest2, content, most, rows, gaps, tabbed, charted, least } = input;
+  const none = { spare: 0, stretch: 0, loose: 0, lead: 0 };
+  if (tabbed) {
+    const card = filledHeights(rest2, Math.max(content, most), most).card;
+    const list = card - rest2;
+    return { ...none, card, list, stretch: squeezed(content - list, rows) };
+  }
+  const fill = filledHeights(rest2, content, most);
+  const fewer = fill.card - ROW_STEP_PX;
+  if (fill.list === void 0 && fewer >= least && squeezed(rest2 + content - fewer, rows) < 0) {
+    return { ...none, card: fewer, stretch: squeezed(rest2 + content - fewer, rows) };
+  }
+  if (fill.list !== void 0) {
+    const left2 = fill.list - content;
+    return { ...none, card: fill.card, list: fill.list, stretch: left2 < 0 ? squeezed(-left2, rows) : 0 };
+  }
+  const left = fill.card - rest2 - content;
+  if (charted) return { ...none, card: fill.card, spare: floor64(left - 0.5) };
+  const stretch = rows ? Math.min(STRETCH_PX, floor64((left - 0.5) / (2 * rows))) : 0;
+  const unused = floor64(left - rows * 2 * stretch - 0.5);
+  return { ...none, card: fill.card, stretch, loose: gaps ? floor64(unused / gaps) : 0, lead: gaps ? 0 : unused };
+}
 function niceStep(max) {
   const rough = Math.max(1, max) / 3;
   const power = 10 ** Math.floor(Math.log10(rough));
@@ -2708,7 +2742,9 @@ var PowerConsumersCard = class extends i4 {
     this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
-    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => {
+      if (!this.sliding) this.measureSoon();
+    });
     this.consumers = [];
     /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
     this.showAreas = false;
@@ -2993,10 +3029,9 @@ var PowerConsumersCard = class extends i4 {
     }
   }
   /**
-   * Following its content in a sections view, the card ends on a whole row. Its list scrolls past `list_rows`, and gets
-   * what the whole row leaves over then. Otherwise that goes to the chart, or with no chart under the list. With the
-   * extras in tabs the list is always `list_rows` high, so the card keeps its height whichever tab is open. The height is
-   * the one the card comes to once its fold has slid, so it slides there with it.
+   * Following its content in a sections view, the card ends on a whole row, by `fillPlan`. It measures itself without
+   * what the last plan added, at the height it comes to once its fold has slid, so it slides there with it. Held to a
+   * height, the list has the room left and its rows squeeze into it when they are a few pixels over.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
@@ -3013,8 +3048,8 @@ var PowerConsumersCard = class extends i4 {
       this.setSpare(0);
       const listStyle = getComputedStyle(list);
       const room = list.clientHeight - px(listStyle.paddingTop) - px(listStyle.paddingBottom);
-      const stretch2 = this.heightStyle() !== "" ? squeezed(content - room, rows) : 0;
-      this.setStretch(stretch2);
+      const stretch = this.heightStyle() !== "" ? squeezed(content - room, rows) : 0;
+      this.setStretch(stretch);
       this.setLoose(0);
       this.setLead(0);
       return;
@@ -3022,37 +3057,29 @@ var PowerConsumersCard = class extends i4 {
     const box = card.getBoundingClientRect();
     const style = getComputedStyle(card);
     const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
-    const listBox = list.getBoundingClientRect();
-    const most = listHeight(this.config ?? {});
-    const tabbed = card.classList.contains("tabbed");
-    const tall = tabbed ? Math.max(content, most) : content;
-    const rest2 = listBox.top - box.top - this.spare - this.lead + foot - SLACK_PX;
-    const fill = filledHeights(rest2, tall, most);
-    const fewer = fill.card - ROW_STEP_PX;
-    if (!tabbed && fill.list === void 0 && fewer >= rowsHeight(minRows(this.config ?? {})) && squeezed(rest2 + tall - fewer, rows) < 0) {
-      fill.card = fewer;
-    }
-    card.style.minHeight = `${fill.card}px`;
-    list.style.minHeight = tabbed ? `${most}px` : "";
-    const floor = (value) => Math.max(0, Math.floor(value * 64) / 64);
-    const charted = card.classList.contains("charted");
-    let left;
-    if (fill.list === void 0) {
+    const rest2 = list.getBoundingClientRect().top - box.top - this.spare - this.lead + foot - SLACK_PX;
+    const plan = fillPlan({
+      rest: rest2,
+      content,
+      most: listHeight(this.config ?? {}),
+      rows,
+      gaps,
+      tabbed: card.classList.contains("tabbed"),
+      charted: card.classList.contains("charted"),
+      least: rowsHeight(minRows(this.config ?? {}))
+    });
+    card.style.minHeight = `${plan.card}px`;
+    if (plan.list === void 0) {
       list.style.removeProperty("max-height");
-      left = fill.card - rest2 - tall;
-      const spare = charted ? floor(left - 0.5) : 0;
-      this.setSpare(spare);
-      if (charted && left > 0) left = 0;
+      list.style.removeProperty("min-height");
     } else {
-      list.style.maxHeight = `${fill.list}px`;
-      this.setSpare(0);
-      left = fill.list - tall;
+      list.style.maxHeight = `${plan.list}px`;
+      list.style.minHeight = card.classList.contains("tabbed") ? `${plan.list}px` : "";
     }
-    const stretch = left < 0 ? squeezed(-left, rows) : !tabbed && rows && left > 0 ? Math.min(STRETCH_PX, floor((left - 0.5) / (2 * rows))) : 0;
-    this.setStretch(stretch);
-    const unused = !tabbed && fill.list === void 0 && left > 0 ? floor(left - rows * 2 * Math.max(0, stretch) - 0.5) : 0;
-    this.setLoose(gaps ? floor(unused / gaps) : 0);
-    this.setLead(gaps ? 0 : unused);
+    this.setSpare(plan.spare);
+    this.setStretch(plan.stretch);
+    this.setLoose(plan.loose);
+    this.setLead(plan.lead);
   }
   setLead(lead) {
     this.lead = lead;
@@ -3439,7 +3466,7 @@ var PowerConsumersCard = class extends i4 {
       (g2) => b2`<div class="panel ${inFold ? "plain" : ""}">
                               <div class="panel-name">
                                   <span>${g2.name ?? this.text("common.no_area")}</span
-                                  ><span class="panel-value">${this.power(areaTotals.get(g2.area) ?? 0)}</span>
+                                  >${inFold ? A : b2`<span class="panel-value">${this.power(areaTotals.get(g2.area) ?? 0)}</span>`}
                               </div>
                               ${c4(g2.consumers, (c5) => c5.entity, withNested)}
                           </div>`
@@ -4595,9 +4622,14 @@ var PowerConsumersCard = class extends i4 {
                     flex-direction: column;
                     min-height: 0;
                 }
+                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. Set on the card, not on the
+                   dialog, whose own background reads the same variable. */
                 :host([in-dialog]) ha-card {
                     flex: 0 1 auto;
                     min-height: 0;
+                    --ha-card-border-width: 0;
+                    --ha-card-box-shadow: none;
+                    --ha-card-background: transparent;
                 }
                 :host([in-dialog]) ha-card > * {
                     flex-shrink: 0;
@@ -4605,13 +4637,9 @@ var PowerConsumersCard = class extends i4 {
                 :host([in-dialog]) ha-card > .list {
                     flex-shrink: 1;
                 }
-                /* The whole card in the dialog draws no frame of its own, as the dialog is its card. */
                 .look-dialog {
                     padding: 0;
                     overflow: hidden;
-                    --ha-card-border-width: 0;
-                    --ha-card-box-shadow: none;
-                    --ha-card-background: transparent;
                 }
 
                 /* A card under 280 px wide (254 of content at its 12 px of padding) drops the 24 hours' line and the area
@@ -4757,6 +4785,7 @@ if (!customElements.get("power-consumers-card")) {
 }
 export {
   PowerConsumersCard,
+  fillPlan,
   minRows,
   niceStep,
   squeezed

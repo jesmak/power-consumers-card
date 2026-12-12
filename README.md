@@ -204,7 +204,8 @@ left over on the last row goes to the chart, or without one to the rows, each a 
 take goes between the list's parts, such as above the line of idle consumers. A card a few pixels over a whole row
 keeps to the row under it, its rows a little tighter, and a list a few pixels too long for its room does the same rather
 than scroll. A `height`
-in pixels holds the card to that height instead, wherever the layout tab doesn't set its rows.
+in pixels holds the card to that height instead, wherever the layout tab doesn't set its rows. Outside a sections view,
+with neither `rows` nor `height`, the card is as tall as its content and `list_rows` has no say.
 
 Held to a height, the header, the status line, the chart, the room pills and the tabs stay in view and the list scrolls
 below them, with the room tiles above it and the line of idle consumers and the extras under it. Names then keep to one
@@ -284,8 +285,8 @@ extras:
 
 A card with `height_mode`, `max_height`, `row_step` or `scroll_indicator` shows an error that names them until they are
 removed. A card held by `height_mode: fixed` keeps its `height`, or better, gets its rows from the layout tab, or from
-`rows` where there is none. In place of `max_height`, `list_rows` sets the list's greatest height in rows. The card always ends
-on whole rows, and its list always shows a thin scrollbar with fading edges when it scrolls.
+`rows` where there is none. In place of `max_height`, `list_rows` sets the list's greatest height in rows. In a sections view
+the card ends on whole rows, and its list always shows a thin scrollbar with fading edges when it scrolls.
 
 An empty title no longer takes the header away. The header keeps the draw now, without the title.
 

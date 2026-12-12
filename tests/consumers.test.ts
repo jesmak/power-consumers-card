@@ -4,6 +4,7 @@ import {
     baseline,
     byArea,
     consumersOf,
+    deviceName,
     everyone,
     hourStart,
     lastDay,
@@ -112,6 +113,26 @@ describe("watts", () => {
 
     it("gives null for a state that isn't a number", () => {
         expect(watts(power("sensor.x", "unavailable"))).toBeNull();
+    });
+});
+
+describe("deviceName", () => {
+    const hass = (): HomeAssistant => ({
+        ...home(),
+        formatEntityName: (state, parts) => `${state.entity_id}: ${parts.map((part) => part.type).join(" + ")}`,
+    });
+
+    it("names a consumer by its device, and by its device and sensor when the device has more than one", () => {
+        const state = home().states["sensor.kettle_power"]!;
+        expect([deviceName(hass(), state), deviceName(hass(), state, true)]).toEqual([
+            "sensor.kettle_power: device",
+            "sensor.kettle_power: device + entity",
+        ]);
+    });
+
+    it("names a sensor with no device, or without Home Assistant's naming, by its friendly name", () => {
+        expect(deviceName(hass(), home().states["sensor.grid_power"]!)).toBe("sensor.grid_power");
+        expect(deviceName(home(), home().states["sensor.kettle_power"]!, true)).toBe("sensor.kettle_power");
     });
 });
 
@@ -320,10 +341,6 @@ describe("unusual", () => {
 
     it("leaves alone a small consumer's large ratio of a few watt-hours", () => {
         expect(unusual(days(1), Date.now(), 0.05)).toBeUndefined();
-    });
-
-    it("says nothing without enough days to compare with", () => {
-        expect(unusual(new Map(), Date.now(), 5)).toBeUndefined();
     });
 
     it("needs three days to compare with", () => {
