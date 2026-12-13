@@ -250,6 +250,8 @@ export class PowerConsumersCard extends LitElement {
     private fetching = false;
     private timer?: number;
     private frame?: number;
+    /** Measures the glyphs for `alignEnds`. */
+    private glyphs?: CanvasRenderingContext2D | null;
     private readonly resizes =
         typeof ResizeObserver === "undefined"
             ? undefined
@@ -426,7 +428,7 @@ export class PowerConsumersCard extends LitElement {
 
     /**
      * The list's scrollbar starts and ends where its content does: inside the padding of a row or an extra's line at its top
-     * or bottom, and level with the edge of a panel or the fold.
+     * or bottom, above the margin of a cycle at its bottom, and level with the edge of a panel or the fold.
      */
     private trackEnds(): void {
         const list = this.renderRoot.querySelector<HTMLElement>("ha-card > .list");
@@ -434,8 +436,9 @@ export class PowerConsumersCard extends LitElement {
         if (!list || !body) return;
         const inset = (edge: "firstElementChild" | "lastElementChild"): string => {
             let at: Element | null = body[edge];
-            while (at && !at.matches(".row, .kv, .panel, .fold")) at = at[edge];
+            while (at && !at.matches(".row, .cycle, .kv, .panel, .fold")) at = at[edge];
             if (at?.matches(".row")) return "calc(5px + var(--pc-stretch, 0px))";
+            if (at?.matches(".cycle")) return "6px";
             if (at?.matches(".kv")) return "calc(6px + var(--pc-stretch, 0px))";
             return "0px";
         };
@@ -497,7 +500,7 @@ export class PowerConsumersCard extends LitElement {
      * its last character, as card-look.md has it.
      */
     private alignEnds(): void {
-        const context = document.createElement("canvas").getContext("2d");
+        const context = (this.glyphs ??= document.createElement("canvas").getContext("2d"));
         for (const end of this.renderRoot.querySelectorAll<HTMLElement>(".look-header .reading, .row .power, .row .energy, .kv .value")) {
             end.style.removeProperty("margin-inline-end");
             const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
@@ -2132,13 +2135,16 @@ export class PowerConsumersCard extends LitElement {
                     transition: background-color 0.6s ease-out;
                 }
 
-                /* A WashData appliance's cycle, under the row's texts, past its icon, ending where the bar and the line do. */
+                /* A WashData appliance's cycle, under the row's texts, past its icon, ending where the bar and the line do. Its
+                   width is set, as a button is otherwise only as wide as its texts. */
                 .cycle {
+                    --pc-cycle-end: calc(4.6 * 12px + 10px);
                     box-sizing: border-box;
                     display: flex;
                     flex-direction: column;
                     gap: 2px;
-                    margin: 0 calc(4.6 * 12px + 10px) 6px 42px;
+                    width: calc(100% - 42px - var(--pc-cycle-end));
+                    margin: 0 var(--pc-cycle-end) 6px 42px;
                     padding: 6px 8px;
                     border-radius: 8px;
                     background: color-mix(in srgb, var(--pc-data) 10%, transparent);
@@ -2363,7 +2369,7 @@ export class PowerConsumersCard extends LitElement {
                         text-align: start;
                     }
                     .cycle {
-                        margin-inline-end: 0;
+                        --pc-cycle-end: 0px;
                     }
                 }
 
