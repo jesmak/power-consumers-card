@@ -1,0 +1,6 @@
+{
+    "name": "Power consumers card",
+    "render_readme": true,
+    "filename": "power-consumers-card.js",
+    "homeassistant": "2026.9.3"
+}

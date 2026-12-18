@@ -1,0 +1,302 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { HomeAssistant } from "../src/hass";
+import { browserLanguage, translate } from "../src/localize/localize";
+import type { PowerConsumersCard } from "../src/power-consumers-card";
+import { fillPlan, minRows, niceStep, squeezed } from "../src/power-consumers-card";
+import type { FillInput } from "../src/power-consumers-card";
+import type { PowerConsumersCardConfig } from "../src/types";
+
+const config = (more: Partial<PowerConsumersCardConfig> = {}): PowerConsumersCardConfig => ({
+    type: "custom:power-consumers-card",
+    ...more,
+});
+
+describe("minRows", () => {
+    it("holds the header and one row", () => {
+        // 32 of padding, 54 of header, 50 of row and a gap: 144 px, three rows.
+        expect(minRows(config())).toBe(3);
+    });
+
+    it("adds the chart's rows, the pills and the tabs", () => {
+        expect(minRows(config({ chart: true }))).toBe(4);
+        expect(minRows(config({ chart: true, chart_rows: 3 }))).toBe(6);
+        expect(minRows(config({ chart: true, rooms: "pills", extras: ["baseline"], extras_position: "tabs" }))).toBe(5);
+    });
+
+    it("leaves out tiles, which scroll with a held list, and tabs without extras", () => {
+        expect(minRows(config({ rooms: "tiles", extras_position: "tabs" }))).toBe(3);
+    });
+
+    it("is one row for the line", () => {
+        expect(minRows(config({ layout: "line", chart: true }))).toBe(1);
+    });
+});
+
+describe("niceStep", () => {
+    it("gives about three lines in round numbers", () => {
+        expect(niceStep(8595)).toBe(5000);
+        expect(niceStep(600)).toBe(200);
+        expect(niceStep(70)).toBe(25);
+        expect(niceStep(3)).toBe(1);
+    });
+});
+
+describe("squeezed", () => {
+    it("shrinks each row's padding just enough to fit a few pixels over", () => {
+        // Five lines 2 px over: a fifth of a pixel off each line's top and bottom, rounded up to the 1/64 px.
+        expect(squeezed(2, 5)).toBe(-0.203125);
+        expect(squeezed(30, 5)).toBe(-3);
+    });
+
+    it("leaves a list that fits, has no rows, or is too far over to scroll", () => {
+        expect(squeezed(0, 5)).toBe(0);
+        expect(squeezed(-4, 5)).toBe(0);
+        expect(squeezed(2, 0)).toBe(0);
+        expect(squeezed(31, 5)).toBe(0);
+    });
+});
+
+describe("fillPlan", () => {
+    // 100 px down to the list, a list of up to 200 px, and a card that may drop to a row: 120 px is two whole rows.
+    const plan = (more: Partial<FillInput>) =>
+        fillPlan({ rest: 100, content: 20, most: 200, rows: 1, gaps: 0, tabbed: false, charted: false, least: 56, ...more });
+
+    it("places nothing when the content ends on a whole row", () => {
+        expect(plan({})).toEqual({ card: 120, spare: 0, stretch: 0, loose: 0, lead: 0 });
+    });
+
+    it("gives the room to the chart, leaving half a pixel", () => {
+        expect(plan({ content: 10, charted: true })).toEqual({ card: 120, spare: 9.5, stretch: 0, loose: 0, lead: 0 });
+    });
+
+    it("stretches the rows up to 8 px a side, the rest between the list's parts or above a list of one part", () => {
+        expect(plan({ content: 30, gaps: 1 })).toEqual({ card: 184, spare: 0, stretch: 8, loose: 37.5, lead: 0 });
+        expect(plan({ content: 30 })).toEqual({ card: 184, spare: 0, stretch: 8, loose: 0, lead: 37.5 });
+        expect(plan({ content: 10, rows: 0 })).toEqual({ card: 120, spare: 0, stretch: 0, loose: 0, lead: 9.5 });
+    });
+
+    it("takes a row less a few pixels over a whole row, squeezing the rows, but not under the least rows", () => {
+        expect(plan({ content: 22, rows: 2 })).toEqual({ card: 120, spare: 0, stretch: -0.5, loose: 0, lead: 0 });
+        expect(plan({ content: 22, rows: 2, least: 184 }).card).toBe(184);
+    });
+
+    it("lets a list over list_rows scroll in the room the row leaves", () => {
+        expect(plan({ content: 300 })).toEqual({ card: 312, list: 212, spare: 0, stretch: 0, loose: 0, lead: 0 });
+    });
+
+    it("keeps a tabbed list as high on every tab, the chart and the card too", () => {
+        const tabs = [50, 200, 260].map((content) => plan({ content, tabbed: true, charted: true }));
+        expect(tabs.map(({ card, list, spare }) => [card, list, spare])).toEqual([
+            [312, 212, 0],
+            [312, 212, 0],
+            [312, 212, 0],
+        ]);
+        expect(plan({ content: 214, rows: 2, tabbed: true }).stretch).toBe(-0.5);
+    });
+
+    it("never places more than the row leaves, less half a pixel", () => {
+        for (let content = 0; content < 400; content += 7.3) {
+            for (const rows of [0, 1, 3, 9]) {
+                for (const gaps of [0, 1, 2]) {
+                    const input = { content, rows, gaps };
+                    const { card, list, spare, stretch, loose, lead } = plan(input);
+                    if (list !== undefined || stretch < 0) continue;
+                    expect(spare + 2 * rows * stretch + gaps * loose + lead).toBeLessThanOrEqual(card - 100 - content - 0.5 + 1e-9);
+                }
+            }
+        }
+    });
+});
+
+const power = (entity_id: string, state: string) => ({
+    entity_id,
+    state,
+    last_changed: new Date().toISOString(),
+    attributes: { device_class: "power", unit_of_measurement: "W", friendly_name: entity_id.slice(7) },
+});
+
+const HOUR = 3_600_000;
+
+/** A kettle and a lamp with a day of statistics, a plug without a reading, and the home's total. */
+const hass = (statistics = true) =>
+    ({
+        language: "en",
+        locale: { language: "en" },
+        states: Object.fromEntries(
+            [
+                power("sensor.kettle", "1200"),
+                power("sensor.lamp", "0"),
+                power("sensor.dead", "unavailable"),
+                power("sensor.home", "2400"),
+            ].map((state) => [state.entity_id, state]),
+        ),
+        callWS: ({ statistic_ids }: { statistic_ids: string[] }) => {
+            const rows = Array.from({ length: 23 }, (_, i) => ({ start: Math.floor(Date.now() / HOUR - i - 1) * HOUR, mean: 100 }));
+            return Promise.resolve(statistics ? Object.fromEntries(statistic_ids.map((id) => [id, rows])) : {});
+        },
+    }) as unknown as HomeAssistant;
+
+async function card(more: Partial<PowerConsumersCardConfig>, home = hass()): Promise<ShadowRoot> {
+    const element = document.createElement("power-consumers-card") as PowerConsumersCard;
+    element.setConfig(config({ entities: ["sensor.kettle"], ...more }));
+    element.hass = home;
+    document.body.append(element);
+    await element.updateComplete;
+    await new Promise((done) => setTimeout(done));
+    await element.updateComplete;
+    return element.shadowRoot!;
+}
+
+const text = (element: Element | null): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+afterEach(() => document.body.replaceChildren());
+
+describe("the icon", () => {
+    it.each(["full", "line"] as const)(
+        "is the card's own, coloured while something draws, a custom one, or none in the %s layout",
+        async (layout) => {
+            const disc = async (more: Partial<PowerConsumersCardConfig>) =>
+                (await card({ layout, ...more })).querySelector<HTMLElement>(".look-disc");
+            const own = (await disc({}))!;
+            expect(own.querySelector("ha-icon")!.getAttribute("icon")).toBe("mdi:flash");
+            expect(own.getAttribute("style")).toContain("--pc-data");
+            expect((await disc({ entities: ["sensor.lamp"] }))!.getAttribute("style")).toBeNull();
+            const custom = (await disc({ icon: "mdi:home", icon_color: false }))!;
+            expect(custom.querySelector("ha-icon")!.getAttribute("icon")).toBe("mdi:home");
+            expect(custom.getAttribute("style")).toBeNull();
+            expect(await disc({ icon: "" })).toBeNull();
+        },
+    );
+
+    it("refuses a colour setting that is neither on nor off", () => {
+        const element = document.createElement("power-consumers-card") as PowerConsumersCard;
+        expect(() => element.setConfig({ ...config(), icon_color: "yes" } as unknown as PowerConsumersCardConfig)).toThrow(
+            translate(browserLanguage(), "common.invalid_icon_color"),
+        );
+    });
+});
+
+describe("a card with nothing to show", () => {
+    it.each(["full", "line"] as const)("says why, in the %s layout", async (layout) => {
+        const said = async (more: Partial<PowerConsumersCardConfig>) => {
+            const root = await card({ layout, ...more });
+            expect(root.querySelector(".reading, .list, .chart, .rooms, .tabs")).toBeNull();
+            return [root.querySelector(".look-message ha-icon")!.getAttribute("icon"), text(root.querySelector(".look-message-words"))];
+        };
+        expect(await said({ entities: [] })).toEqual(["mdi:cog-outline", "Add the consumers in the card's settings"]);
+        expect(await said({ entities: [], areas: ["attic"], chart: true })).toEqual([
+            "mdi:help-circle-outline",
+            "No consumers found to show",
+        ]);
+        expect(await said({ entities: ["sensor.gone"] })).toEqual(["mdi:help-circle-outline", "Sensor not found"]);
+    });
+});
+
+describe("a sensor that isn't there", () => {
+    it("is counted over the list, with the IDs in a popup, the home's total among them", async () => {
+        const root = await card({
+            entities: ["sensor.kettle", "sensor.gone", "sensor.hidden"],
+            exclude: ["sensor.hidden"],
+            house_total: "sensor.grid",
+        });
+        const line = root.querySelector(".list-body > .look-message")!;
+        expect(text(line.querySelector(".look-message-words"))).toBe("2 sensors not found");
+        expect([...line.querySelectorAll(".look-ids div")].map(text)).toEqual(["sensor.gone", "sensor.grid"]);
+        expect(root.querySelectorAll(".row")).toHaveLength(1);
+    });
+
+    it("is told on the line", async () => {
+        const root = await card({ layout: "line", entities: ["sensor.kettle", "sensor.gone"] });
+        expect(text(root.querySelector(".line-sub"))).toBe("Power consumers · Sensor not found · 1 drawing");
+    });
+
+    it("shows once it comes back", async () => {
+        const root = await card({ entities: ["sensor.kettle", "sensor.gone"] });
+        const element = root.host as PowerConsumersCard;
+        const home = hass();
+        element.hass = {
+            ...element.hass!,
+            states: { ...element.hass!.states, "sensor.gone": home.states["sensor.kettle"]! },
+        } as HomeAssistant;
+        await element.updateComplete;
+        expect(root.querySelector(".list-body > .look-message")).toBeNull();
+    });
+});
+
+describe("without data", () => {
+    it("the chart says so once the recorder has answered", async () => {
+        expect(text((await card({ chart: true }, hass(false))).querySelector(".chart"))).toBe("No data");
+        expect((await card({ chart: true })).querySelector(".chart polyline.mine")).not.toBeNull();
+    });
+
+    it("the draw is a dash when no consumer has a reading", async () => {
+        expect(text((await card({ entities: ["sensor.dead"] })).querySelector(".reading"))).toBe("–");
+        expect(text((await card({ entities: ["sensor.dead", "sensor.lamp"] })).querySelector(".reading"))).toBe("0.0W");
+    });
+
+    it("the night-time draw tells no history from nothing to count", async () => {
+        const note = async (more: Partial<PowerConsumersCardConfig>, home?: HomeAssistant) =>
+            text((await card({ extras: ["baseline"], ...more }, home)).querySelector(".panel .look-message-words"));
+        expect(await note({}, hass(false))).toBe("Not enough history yet");
+        expect(await note({ entities: [{ entity: "sensor.kettle", always_on: true }] })).toBe("No draw at night to count");
+    });
+});
+
+describe("the alerts", () => {
+    const said = async (more: Partial<PowerConsumersCardConfig>, home: HomeAssistant) =>
+        text((await card({ extras: ["alerts"], ...more }, home)).querySelector(".panel .look-message-words"));
+
+    it("say that nothing stands out only with statistics to compare", async () => {
+        expect(await said({}, hass())).toBe("Nothing stands out");
+        expect(await said({}, hass(false))).toBe("Not enough history yet");
+        expect(await said({ alert_types: ["unavailable"] }, hass(false))).toBe("Nothing stands out");
+    });
+
+    it("don't take a failed query for good news", async () => {
+        const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const home = { ...hass(), callWS: () => Promise.reject(new Error("recorder")) } as unknown as HomeAssistant;
+        expect(await said({}, home)).toBe("Not enough history yet");
+        expect(warned).toHaveBeenCalled();
+        warned.mockRestore();
+    });
+});
+
+describe("a row", () => {
+    it("shows only the popup on a touch on its graph, and opens the details on the next click", async () => {
+        const root = await card({});
+        const opened = vi.fn();
+        root.host.addEventListener("hass-more-info", opened);
+        const graph = root.querySelector(".spark")!;
+        // happy-dom gives an SVG no size of its own, not even 0.
+        Object.assign(graph, { clientLeft: 0, clientTop: 0, clientWidth: 230, clientHeight: 18 });
+        graph.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true, composed: true }));
+        expect(root.querySelector<HTMLElement>(".look-tip")!.hidden).toBe(false);
+        const row = root.querySelector<HTMLElement>(".main.tap")!;
+        row.click();
+        expect(opened).not.toHaveBeenCalled();
+        row.click();
+        expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens its power sensor's details on a click and on Enter", async () => {
+        const root = await card({});
+        const opened = vi.fn();
+        root.host.addEventListener("hass-more-info", (event) => opened((event as CustomEvent<{ entityId: string }>).detail.entityId));
+        const row = root.querySelector<HTMLElement>(".main.tap")!;
+        row.click();
+        row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+        expect(opened.mock.calls).toEqual([["sensor.kettle"], ["sensor.kettle"]]);
+    });
+});
+
+describe("the line's dialog", () => {
+    it("is closed when the card leaves the page, so it doesn't come back open", async () => {
+        const root = await card({ layout: "line" });
+        const dialog = root.querySelector("dialog")!;
+        root.querySelector<HTMLElement>(".look-line")!.click();
+        expect(dialog.open).toBe(true);
+        root.host.remove();
+        expect(dialog.open).toBe(false);
+    });
+});
