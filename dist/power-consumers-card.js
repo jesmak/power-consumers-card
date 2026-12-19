@@ -4107,7 +4107,10 @@ var PowerConsumersCard = class extends i4 {
                 ha-card.narrow {
                     padding: 12px;
                     --look-pad: 12px;
-                    --pc-lit: 2px;
+                }
+                /* The scrollbar is 1 px out of the padding's middle, so it stays off a row's lit area. */
+                .narrow .list {
+                    --look-before-bar: 5px;
                 }
                 ha-card.line {
                     padding: 0;
@@ -4502,8 +4505,8 @@ var PowerConsumersCard = class extends i4 {
                     align-items: center;
                     gap: 10px;
                 }
-                /* A row's texts and graph, which take the tap, lit inside 2 px of the row and 4 px past its texts, or 2 px in a
-                   narrow card's padding. The focus ring is around the lit area. */
+                /* A row's texts and graph, which take the tap, lit inside 2 px of the row and 4 px past its texts. The focus
+                   ring is inside the lit area. */
                 .main {
                     position: relative;
                     flex: 1;
@@ -4518,7 +4521,7 @@ var PowerConsumersCard = class extends i4 {
                 .main::after {
                     content: "";
                     position: absolute;
-                    inset: 2px calc(-1 * var(--pc-lit, 4px));
+                    inset: 2px -4px;
                     border-radius: 8px;
                     pointer-events: none;
                 }
@@ -4766,7 +4769,7 @@ var PowerConsumersCard = class extends i4 {
                 button.kv::after {
                     content: "";
                     position: absolute;
-                    inset: 2px calc(-1 * var(--pc-lit, 4px));
+                    inset: 2px -4px;
                     border-radius: 8px;
                     pointer-events: none;
                 }
@@ -4940,7 +4943,7 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .main.tap:focus-visible::after,
                 .kv:focus-visible::after {
-                    outline-offset: 0;
+                    outline-offset: -2px;
                 }
                 .main.tap:focus-visible,
                 .kv:focus-visible {
