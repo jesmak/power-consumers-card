@@ -10,6 +10,7 @@ import {
     lastDay,
     lastDayEnergy,
     nest,
+    quietHours,
     rest,
     split,
     sorted,
@@ -172,6 +173,22 @@ describe("consumersOf", () => {
         expect(one.map((c) => c.name)).toEqual(["sensor.kettle_power", "sensor.wall_power"]);
     });
 
+    it("finds an area's sensor again in a new registry, and by a device moved to another area", () => {
+        const hass = home();
+        expect(consumersOf(hass, { type: "x", areas: ["hall"] }, name).map((c) => c.entity)).toEqual(["sensor.wall_power"]);
+        const added = {
+            ...hass,
+            states: { ...hass.states, "sensor.heater_power": power("sensor.heater_power", "900") },
+            entities: { ...hass.entities, "sensor.heater_power": { entity_id: "sensor.heater_power", area_id: "hall", name: "Power" } },
+        };
+        expect(consumersOf(added, { type: "x", areas: ["hall"] }, name).map((c) => c.entity)).toEqual([
+            "sensor.heater_power",
+            "sensor.wall_power",
+        ]);
+        const moved = { ...added, devices: { ...added.devices, wall: { ...added.devices!.wall!, area_id: "kitchen" } } };
+        expect(consumersOf(moved, { type: "x", areas: ["hall"] }, name).map((c) => c.entity)).toEqual(["sensor.heater_power"]);
+    });
+
     it("keeps an unavailable consumer, with no power", () => {
         const tv = consumersOf(home(), { type: "x", areas: ["living"] }, name).find((c) => c.entity === "sensor.tv_power");
         expect(tv?.power).toBeNull();
@@ -299,6 +316,46 @@ describe("baseline", () => {
 
     it("has none without a night", () => {
         expect(baseline(new Map(), Date.now())).toBeUndefined();
+    });
+
+    it("reads the night by the zone given, whose hours start at half past in some zones", () => {
+        // 02 to 05 in Kolkata, UTC+5:30, are the recorder's hours from 21 to 23 UTC the evening before.
+        const hours = new Map<number, number>();
+        for (const [hour, value] of [
+            [20, 5],
+            [21, 30],
+            [22, 25],
+            [23, 40],
+            [0, 5],
+        ] as const) {
+            hours.set(Date.UTC(2026, 10, hour === 0 ? 29 : 28, hour), value);
+        }
+        expect(baseline(hours, Date.now(), "Asia/Kolkata")).toBe(25);
+    });
+
+    it("has a night of the zone's own hours when the clocks change, an hour shorter in spring and longer in autumn", () => {
+        const helsinki = "Europe/Helsinki";
+        const UTC = (month: number, day: number, hour: number) => Date.UTC(2026, month, day, hour);
+        // On 29 March 03 EET is skipped to 04 EEST, and on 25 October 04 EEST goes back to 03 EET.
+        expect(quietHours(UTC(2, 29, 12), helsinki).at(-1)).toEqual([UTC(2, 29, 0), UTC(2, 29, 1)]);
+        expect(quietHours(UTC(9, 25, 12), helsinki).at(-1)).toEqual([UTC(9, 24, 23), UTC(9, 25, 0), UTC(9, 25, 1), UTC(9, 25, 2)]);
+        // The hours just outside each night are lower, and don't count.
+        const spring = new Map([
+            [UTC(2, 28, 23), 1],
+            [UTC(2, 29, 0), 40],
+            [UTC(2, 29, 1), 30],
+            [UTC(2, 29, 2), 2],
+        ]);
+        expect(baseline(spring, UTC(2, 29, 12), helsinki)).toBe(30);
+        const autumn = new Map([
+            [UTC(9, 24, 22), 1],
+            [UTC(9, 24, 23), 5],
+            [UTC(9, 25, 0), 40],
+            [UTC(9, 25, 1), 10],
+            [UTC(9, 25, 2), 30],
+            [UTC(9, 25, 3), 2],
+        ]);
+        expect(baseline(autumn, UTC(9, 25, 12), helsinki)).toBe(5);
     });
 
     it("reads only the hours from 02 to 05", () => {

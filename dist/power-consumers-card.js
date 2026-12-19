@@ -824,6 +824,19 @@ function deviceName(hass, state, shared = false) {
   }
   return String(state.attributes.friendly_name ?? state.entity_id);
 }
+var areaSensors = /* @__PURE__ */ new WeakMap();
+function sensorsIn(hass, areas) {
+  const entities = hass.entities;
+  if (!entities) return [];
+  const byAreas = areaSensors.get(entities) ?? /* @__PURE__ */ new Map();
+  areaSensors.set(entities, byAreas);
+  const key = areas.join(",");
+  const kept2 = byAreas.get(key);
+  if (kept2 && kept2.devices === hass.devices) return kept2.found;
+  const found = Object.keys(entities).filter((entity) => entity.startsWith("sensor.") && !entities[entity]?.hidden).map((entity) => ({ entity, area: areaOf(hass, entity) })).filter((sensor) => sensor.area && areas.includes(sensor.area)).sort((a3, b3) => areas.indexOf(a3.area) - areas.indexOf(b3.area) || a3.entity.localeCompare(b3.entity)).map((sensor) => sensor.entity);
+  byAreas.set(key, { devices: hass.devices, found });
+  return found;
+}
 function missingOf(hass, config) {
   const excluded = new Set(config.exclude ?? []);
   const named = (config.entities ?? []).map((entry) => typeof entry === "string" ? entry : entry?.entity);
@@ -839,9 +852,8 @@ function consumersOf(hass, config, name) {
   }
   const areas = config.areas ?? [];
   if (areas.length) {
-    const inAreas = Object.values(hass.states).filter((state) => isPowerSensor(state) && !hass.entities?.[state.entity_id]?.hidden).map((state) => ({ entity: state.entity_id, area: areaOf(hass, state.entity_id) })).filter((found) => found.area && areas.includes(found.area)).sort((a3, b3) => areas.indexOf(a3.area) - areas.indexOf(b3.area) || a3.entity.localeCompare(b3.entity));
-    for (const found of inAreas) {
-      if (!items.has(found.entity)) items.set(found.entity, { entity: found.entity });
+    for (const entity of sensorsIn(hass, areas)) {
+      if (isPowerSensor(hass.states[entity]) && !items.has(entity)) items.set(entity, { entity });
     }
   }
   const shown = [...items.values()].filter((item) => !excluded.has(item.entity) && hass.states[item.entity]);
@@ -904,9 +916,7 @@ function rest(outer, inner) {
   return outer.map((value, i8) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i8] ?? 0), 0)));
 }
 function hourStart(ms) {
-  const date = new Date(ms);
-  date.setMinutes(0, 0, 0);
-  return date.getTime();
+  return Math.floor(ms / HOUR_MS) * HOUR_MS;
 }
 function hourlyOf(rows) {
   const hours = /* @__PURE__ */ new Map();
@@ -931,23 +941,39 @@ function lastDayEnergy(day, now) {
   const full = day.slice(0, -1).reduce((sum, value) => sum + value, 0);
   return (full + (day[day.length - 1] ?? 0) * passed) / 1e3;
 }
-function baseline(hours, now) {
+function baseline(hours, now, timeZone) {
   const nights = [];
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  for (let day = 0; day < HISTORY_DAYS; day++) {
-    const midnight = new Date(today);
-    midnight.setDate(today.getDate() - day);
-    const values = NIGHT_HOURS.map((hour) => {
-      const at = new Date(midnight);
-      at.setHours(hour);
-      return hours.get(at.getTime());
-    }).filter((value) => value !== void 0);
+  for (const night of quietHours(now, timeZone)) {
+    const values = night.map((hour) => hours.get(hour)).filter((value) => value !== void 0);
     if (values.length) nights.push(Math.min(...values));
   }
   if (!nights.length) return void 0;
   nights.sort((a3, b3) => a3 - b3);
   return nights[Math.floor((nights.length - 1) / 2)];
+}
+var quiet;
+function quietHours(now, timeZone) {
+  const current = hourStart(now);
+  const key = `${current} ${timeZone ?? ""}`;
+  if (quiet?.key !== key) {
+    const format = new Intl.DateTimeFormat("en", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "numeric",
+      hourCycle: "h23"
+    });
+    const nights = /* @__PURE__ */ new Map();
+    for (let at = current - (HISTORY_DAYS * 24 - 1) * HOUR_MS; at <= current; at += HOUR_MS) {
+      const parts = Object.fromEntries(format.formatToParts(at).map((part) => [part.type, part.value]));
+      if (!NIGHT_HOURS.includes(Number(parts.hour))) continue;
+      const day = `${parts.year}-${parts.month}-${parts.day}`;
+      nights.set(day, [...nights.get(day) ?? [], at]);
+    }
+    quiet = { key, nights: [...nights.values()] };
+  }
+  return quiet.nights;
 }
 function unusual(hours, now, lastDayKwh) {
   const end = hourStart(now) - 23 * HOUR_MS;
@@ -1264,8 +1290,19 @@ function formatScale(watts2, language) {
   const format = kept(`scale ${language}`, () => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }));
   return watts2 >= 1e3 ? `${format.format(watts2 / 1e3)} kW` : `${format.format(watts2)} W`;
 }
-function formatHour(time, language) {
-  return kept(`hour ${language}`, () => new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" })).format(time);
+function formatHour(time, language, timeZone) {
+  const format = kept(
+    `hour ${language} ${timeZone ?? ""}`,
+    () => new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", timeZone })
+  );
+  return format.format(time);
+}
+function hourOfDay(time, timeZone) {
+  const format = kept(
+    `hour of day ${timeZone ?? ""}`,
+    () => new Intl.DateTimeFormat("en", { hour: "numeric", hourCycle: "h23", timeZone })
+  );
+  return Number(format.formatToParts(time).find((part) => part.type === "hour")?.value);
 }
 function formatSince(time, language) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 6e4));
@@ -2877,6 +2914,7 @@ var SideScroll = class {
 var HOUR_MS2 = 36e5;
 var DAY_MS = 24 * HOUR_MS2;
 var REFETCH_MS = 15 * 6e4;
+var STATISTICS_DELAY_MS = 9e4;
 var FETCH_DAYS = 8;
 var LAYOUTS2 = ["full", "line"];
 var CHART_ROWS = [1, 2, 3];
@@ -2964,10 +3002,15 @@ var PowerConsumersCard = class extends i4 {
     this.tabsShow = "both";
     this.sliding = false;
     this.fetched = false;
-    this.fetchedFor = "";
     this.fetchedAt = 0;
     this.fetching = false;
+    /**
+     * The last character each value at the right edge was aligned for, and the element it is in, whose font it has. Only a
+     * value whose last character or its element changed is measured again, as nothing else moves its last stroke.
+     */
+    this.aligned = /* @__PURE__ */ new WeakMap();
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => {
+      this.aligned = /* @__PURE__ */ new WeakMap();
       if (!this.sliding) this.measureSoon();
     });
     this.consumers = [];
@@ -3099,7 +3142,9 @@ var PowerConsumersCard = class extends i4 {
   connectedCallback() {
     super.connectedCallback();
     this.timer = window.setInterval(() => {
-      if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
+      const now = Date.now();
+      const hourWritten = hourStart(now - STATISTICS_DELAY_MS) + STATISTICS_DELAY_MS;
+      if (this.fetchedAt < hourWritten || now - this.fetchedAt > REFETCH_MS) this.fetchedFor = void 0;
       this.requestUpdate();
     }, 6e4);
     document.addEventListener("pointerdown", this.unpin, true);
@@ -3119,8 +3164,9 @@ var PowerConsumersCard = class extends i4 {
   shouldUpdate(changed) {
     if (changed.size > 1 || !changed.has("hass")) return true;
     const old = changed.get("hass");
-    if (!old || !this.hass || old.entities !== this.hass.entities || old.areas !== this.hass.areas) return true;
-    return this.watched.some((entity) => old.states[entity] !== this.hass.states[entity]) || !this.fetchedFor;
+    if (!old || !this.hass) return true;
+    if (old.entities !== this.hass.entities || old.devices !== this.hass.devices || old.areas !== this.hass.areas) return true;
+    return this.watched.some((entity) => old.states[entity] !== this.hass.states[entity]) || this.fetchedFor === void 0;
   }
   willUpdate() {
     if (!this.hass || !this.config) return;
@@ -3143,7 +3189,12 @@ var PowerConsumersCard = class extends i4 {
   }
   /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
   async fetchHours(ids) {
-    if (!this.hass || !ids) return;
+    if (!this.hass) return;
+    if (!ids) {
+      this.fetchedFor = ids;
+      this.fetchedAt = Date.now();
+      return;
+    }
     this.fetching = true;
     const now = Date.now();
     try {
@@ -3252,6 +3303,9 @@ var PowerConsumersCard = class extends i4 {
       }
       const text = last?.textContent?.trimEnd() ?? "";
       if (!last?.parentElement || !text) continue;
+      const was = this.aligned.get(end);
+      if (was?.char === text.slice(-1) && was.in === last.parentElement) continue;
+      this.aligned.set(end, { char: text.slice(-1), in: last.parentElement });
       const range = document.createRange();
       range.setStart(last, text.length - 1);
       range.setEnd(last, text.length);
@@ -3579,7 +3633,7 @@ var PowerConsumersCard = class extends i4 {
   }
   /** An hour of the last 24 by its place, the last being the hour under way. */
   hourLabel(now, index) {
-    return formatHour(hourStart(now) - (23 - index) * HOUR_MS2, this.language());
+    return formatHour(hourStart(now) - (23 - index) * HOUR_MS2, this.language(), this.timeZone());
   }
   /** The title, or none when it is set to spaces. Never set, it is the card's own. */
   titleText() {
@@ -3660,8 +3714,7 @@ var PowerConsumersCard = class extends i4 {
     const every = Math.max(1, Math.ceil(SCALE_ROOM_PX / (plotPx * (step / top))));
     const numbered = lines.filter((value, i8) => (lines.length - 1 - i8) % every === 0 && (1 - value / top) * plotPx >= 8);
     const points = (values) => values.map((v3, i8) => `${(i8 / 23 * 100).toFixed(2)},${(100 - v3 / top * 100).toFixed(2)}`).join(" ");
-    const hourNow = new Date(now).getHours();
-    const label = (back) => String((hourNow - back + 24) % 24).padStart(2, "0");
+    const label = (back) => String(hourOfDay(hourStart(now) - back * HOUR_MS2, this.timeZone())).padStart(2, "0");
     return b2`<div class="chart">
             <div class="look-plot" style="height: calc(${plotPx}px + var(--pc-spare, 0px))">
                 <svg
@@ -3927,7 +3980,7 @@ var PowerConsumersCard = class extends i4 {
   }
   /** What the consumers draw at night, those always on only when asked, and what that adds up to in a year. */
   baselineExtra(all, now) {
-    const nights = all.map((c5) => ({ consumer: c5, watts: baseline(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now) }));
+    const nights = all.map((c5) => ({ consumer: c5, watts: baseline(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now, this.timeZone()) }));
     if (nights.every((item) => item.watts === void 0)) return this.note("mdi:history", "no_history");
     const items = nights.filter((item) => this.config.baseline_always_on || !item.consumer.alwaysOn).filter((item) => item.watts !== void 0 && item.watts >= 0.5).sort((a3, b3) => b3.watts - a3.watts);
     if (!items.length) return this.note("mdi:weather-night", "baseline_none");
@@ -4043,6 +4096,10 @@ var PowerConsumersCard = class extends i4 {
   }
   moreInfo(entityId) {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+  /** The zone the user's profile tells the times in: the browser's, or the server's. */
+  timeZone() {
+    return this.hass?.locale?.time_zone === "server" ? this.hass.config?.time_zone : void 0;
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();

@@ -51,7 +51,7 @@ import {
     validRows,
     wholeRows,
 } from "./list-size";
-import { formatEnergy, formatHour, formatPower, formatScale, formatSince, powerParts } from "./format";
+import { formatEnergy, formatHour, formatPower, formatScale, formatSince, hourOfDay, powerParts } from "./format";
 import { browserLanguage, translate } from "./localize/localize";
 import {
     idsInfo,
@@ -85,6 +85,11 @@ const DAY_MS = 24 * HOUR_MS;
 
 /** How often the hourly statistics are fetched again, besides at each new hour. */
 const REFETCH_MS = 15 * 60_000;
+/**
+ * How long after the hour its statistics are fetched. The recorder writes an ended hour's means in its five-minute task,
+ * 10 seconds past the hour, and storing them takes a moment more.
+ */
+const STATISTICS_DELAY_MS = 90_000;
 
 /** The days of statistics fetched: the last 24 hours and the days the baseline and the alerts compare with. */
 const FETCH_DAYS = 8;
@@ -265,17 +270,25 @@ export class PowerConsumersCard extends LitElement {
     @state() private sliding = false;
     /** Whether the recorder has answered, so what it has nothing of can be said to be without data. */
     @state() private fetched = false;
-    private fetchedFor = "";
+    /** The sensors last fetched for, or undefined when a fetch is due. */
+    private fetchedFor?: string;
     private fetchedAt = 0;
     private fetching = false;
     private timer?: number;
     private frame?: number;
     /** Measures the glyphs for `alignEnds`. */
     private glyphs?: CanvasRenderingContext2D | null;
+    /**
+     * The last character each value at the right edge was aligned for, and the element it is in, whose font it has. Only a
+     * value whose last character or its element changed is measured again, as nothing else moves its last stroke.
+     */
+    private aligned = new WeakMap<HTMLElement, { char: string; in: Element }>();
     private readonly resizes =
         typeof ResizeObserver === "undefined"
             ? undefined
             : new ResizeObserver(() => {
+                  // A new size can bring another font size, so every value is aligned again.
+                  this.aligned = new WeakMap();
                   // While the fold slides, the gaps and padding are on their way, so the card measures at the toggle and once
                   // the slide has ended, not every frame between.
                   if (!this.sliding) this.measureSoon();
@@ -374,7 +387,9 @@ export class PowerConsumersCard extends LitElement {
         super.connectedCallback();
         // At each new hour the recorder has another mean, and every 15 minutes the fetch catches up after a missed one.
         this.timer = window.setInterval(() => {
-            if (hourStart(Date.now()) > this.fetchedAt || Date.now() - this.fetchedAt > REFETCH_MS) this.fetchedFor = "";
+            const now = Date.now();
+            const hourWritten = hourStart(now - STATISTICS_DELAY_MS) + STATISTICS_DELAY_MS;
+            if (this.fetchedAt < hourWritten || now - this.fetchedAt > REFETCH_MS) this.fetchedFor = undefined;
             this.requestUpdate();
         }, 60_000);
         document.addEventListener("pointerdown", this.unpin, true);
@@ -398,8 +413,10 @@ export class PowerConsumersCard extends LitElement {
     protected shouldUpdate(changed: PropertyValues): boolean {
         if (changed.size > 1 || !changed.has("hass")) return true;
         const old = changed.get("hass") as HomeAssistant | undefined;
-        if (!old || !this.hass || old.entities !== this.hass.entities || old.areas !== this.hass.areas) return true;
-        return this.watched.some((entity) => old.states[entity] !== this.hass!.states[entity]) || !this.fetchedFor;
+        if (!old || !this.hass) return true;
+        // The consumers in the areas are found by the registries, and their names by the devices.
+        if (old.entities !== this.hass.entities || old.devices !== this.hass.devices || old.areas !== this.hass.areas) return true;
+        return this.watched.some((entity) => old.states[entity] !== this.hass!.states[entity]) || this.fetchedFor === undefined;
     }
 
     protected willUpdate(): void {
@@ -424,7 +441,12 @@ export class PowerConsumersCard extends LitElement {
 
     /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
     private async fetchHours(ids: string): Promise<void> {
-        if (!this.hass || !ids) return;
+        if (!this.hass) return;
+        if (!ids) {
+            this.fetchedFor = ids;
+            this.fetchedAt = Date.now();
+            return;
+        }
         this.fetching = true;
         const now = Date.now();
         try {
@@ -542,6 +564,9 @@ export class PowerConsumersCard extends LitElement {
             }
             const text = last?.textContent?.trimEnd() ?? "";
             if (!last?.parentElement || !text) continue;
+            const was = this.aligned.get(end);
+            if (was?.char === text.slice(-1) && was.in === last.parentElement) continue;
+            this.aligned.set(end, { char: text.slice(-1), in: last.parentElement });
             const range = document.createRange();
             range.setStart(last, text.length - 1);
             range.setEnd(last, text.length);
@@ -989,7 +1014,7 @@ export class PowerConsumersCard extends LitElement {
 
     /** An hour of the last 24 by its place, the last being the hour under way. */
     private hourLabel(now: number, index: number): string {
-        return formatHour(hourStart(now) - (23 - index) * HOUR_MS, this.language());
+        return formatHour(hourStart(now) - (23 - index) * HOUR_MS, this.language(), this.timeZone());
     }
 
     /** The title, or none when it is set to spaces. Never set, it is the card's own. */
@@ -1083,8 +1108,7 @@ export class PowerConsumersCard extends LitElement {
         const numbered = lines.filter((value, i) => (lines.length - 1 - i) % every === 0 && (1 - value / top) * plotPx >= 8);
         const points = (values: number[]) =>
             values.map((v, i) => `${((i / 23) * 100).toFixed(2)},${(100 - (v / top) * 100).toFixed(2)}`).join(" ");
-        const hourNow = new Date(now).getHours();
-        const label = (back: number) => String((hourNow - back + 24) % 24).padStart(2, "0");
+        const label = (back: number) => String(hourOfDay(hourStart(now) - back * HOUR_MS, this.timeZone())).padStart(2, "0");
         return html`<div class="chart">
             <div class="look-plot" style="height: calc(${plotPx}px + var(--pc-spare, 0px))">
                 <svg
@@ -1411,7 +1435,7 @@ export class PowerConsumersCard extends LitElement {
 
     /** What the consumers draw at night, those always on only when asked, and what that adds up to in a year. */
     private baselineExtra(all: Consumer[], now: number): TemplateResult | typeof nothing {
-        const nights = all.map((c) => ({ consumer: c, watts: baseline(this.hours.get(c.entity) ?? new Map(), now) }));
+        const nights = all.map((c) => ({ consumer: c, watts: baseline(this.hours.get(c.entity) ?? new Map(), now, this.timeZone()) }));
         if (nights.every((item) => item.watts === undefined)) return this.note("mdi:history", "no_history");
         const items = nights
             .filter((item) => this.config!.baseline_always_on || !item.consumer.alwaysOn)
@@ -1545,6 +1569,11 @@ export class PowerConsumersCard extends LitElement {
 
     private moreInfo(entityId: string): void {
         this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+    }
+
+    /** The zone the user's profile tells the times in: the browser's, or the server's. */
+    private timeZone(): string | undefined {
+        return this.hass?.locale?.time_zone === "server" ? this.hass.config?.time_zone : undefined;
     }
 
     private language(): string {

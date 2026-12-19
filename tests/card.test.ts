@@ -300,3 +300,88 @@ describe("the line's dialog", () => {
         expect(dialog.open).toBe(false);
     });
 });
+
+describe("keeping up", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+
+    it("with no sensors found, redraws for nothing else in the house", async () => {
+        const root = await card({ entities: [], areas: ["attic"] });
+        const element = root.host as PowerConsumersCard & { shouldUpdate(changed: Map<string, unknown>): boolean };
+        const before = element.hass!;
+        element.hass = { ...before, states: { ...before.states, "sensor.lamp": power("sensor.lamp", "5") } } as HomeAssistant;
+        expect(element.shouldUpdate(new Map([["hass", before]]))).toBe(false);
+    });
+
+    it("looks for the areas' sensors again when the devices change, as a device moved to an area brings its sensors", async () => {
+        const root = await card({ entities: [], areas: ["attic"] });
+        const element = root.host as PowerConsumersCard & { shouldUpdate(changed: Map<string, unknown>): boolean };
+        const before = element.hass!;
+        element.hass = { ...before, devices: {} } as HomeAssistant;
+        expect(element.shouldUpdate(new Map([["hass", before]]))).toBe(true);
+    });
+
+    it("fetches the hour that ended only once the recorder has written it", async () => {
+        vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+        /** The fetches by a card shown `seconds` before 10.00 once two of its minute's ticks have passed. */
+        const fetchesAfterTwoTicks = async (seconds: number) => {
+            vi.setSystemTime(Date.UTC(2026, 10, 30, 10) - seconds * 1000);
+            let fetches = 0;
+            const home = hass();
+            const answer = home.callWS.bind(home);
+            const root = await card({ chart: true }, { ...home, callWS: ((message: never) => (fetches++, answer(message))) as never });
+            const element = root.host as PowerConsumersCard;
+            expect(fetches).toBe(1);
+            vi.advanceTimersByTime(2 * 60_000);
+            await element.updateComplete;
+            element.remove();
+            return fetches;
+        };
+        // The last tick 85 seconds past the hour, and then 95.
+        expect(await fetchesAfterTwoTicks(35)).toBe(1);
+        expect(await fetchesAfterTwoTicks(25)).toBe(2);
+    });
+
+    it("labels the chart's hours by the profile's zone, across a change of the clocks", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        // 10.30 in Helsinki on the morning the clocks went back from 04 to 03.
+        vi.setSystemTime(Date.UTC(2026, 9, 25, 8, 30));
+        const home = {
+            ...hass(),
+            locale: { language: "en", time_zone: "server" },
+            config: { time_zone: "Europe/Helsinki" },
+        } as HomeAssistant;
+        const root = await card({ chart: true }, home);
+        expect([...root.querySelectorAll(".chart .axis span")].map(text)).toEqual(["12", "18", "00", "05", "10"]);
+    });
+
+    it("measures a value at the right edge again only when its last character changes", async () => {
+        // happy-dom has no canvas to measure a glyph with.
+        const glyphs = { font: "", measureText: () => ({ actualBoundingBoxRight: 0 }) };
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(glyphs as never);
+        // Nor a layout, and the card measures only once it has a width.
+        vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+        const root = await card({});
+        const element = root.host as PowerConsumersCard;
+        await frame();
+        const ranges = vi.spyOn(document, "createRange");
+        const draw = async (watts: string) => {
+            element.hass = {
+                ...element.hass!,
+                states: { ...element.hass!.states, "sensor.kettle": power("sensor.kettle", watts) },
+            } as HomeAssistant;
+            await element.updateComplete;
+            await frame();
+        };
+        await draw("1250");
+        expect(ranges).not.toHaveBeenCalled();
+        await draw("500");
+        expect(ranges).not.toHaveBeenCalled();
+        await draw("unavailable");
+        expect(ranges).toHaveBeenCalled();
+    });
+});

@@ -44,8 +44,21 @@ export function formatScale(watts: number, language: string): string {
     return watts >= 1000 ? `${format.format(watts / 1000)} kW` : `${format.format(watts)} W`;
 }
 
-export function formatHour(time: number, language: string): string {
-    return kept(`hour ${language}`, () => new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" })).format(time);
+export function formatHour(time: number, language: string, timeZone?: string): string {
+    const format = kept(
+        `hour ${language} ${timeZone ?? ""}`,
+        () => new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", timeZone }),
+    );
+    return format.format(time);
+}
+
+/** The hour of the day a moment is in, 0 to 23, by the clock of the zone given or the browser's. */
+export function hourOfDay(time: number, timeZone?: string): number {
+    const format = kept(
+        `hour of day ${timeZone ?? ""}`,
+        () => new Intl.DateTimeFormat("en", { hour: "numeric", hourCycle: "h23", timeZone }),
+    );
+    return Number(format.formatToParts(time).find((part) => part.type === "hour")?.value);
 }
 
 /** How long ago a moment was, in minutes, hours or days. */

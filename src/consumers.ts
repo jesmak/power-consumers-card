@@ -153,6 +153,31 @@ export function deviceName(hass: HomeAssistant, state: HassEntity, shared = fals
     return String(state.attributes.friendly_name ?? state.entity_id);
 }
 
+/** The sensors found in each registry by the areas asked, with the devices they were found by. */
+const areaSensors = new WeakMap<Entities, Map<string, { devices: HomeAssistant["devices"]; found: string[] }>>();
+
+/**
+ * The visible sensors in these areas, in their order. Looked up again only when the registry or the devices change, not on
+ * every state change in the house: a sensor in no registry is in no area.
+ */
+function sensorsIn(hass: HomeAssistant, areas: string[]): string[] {
+    const entities = hass.entities;
+    if (!entities) return [];
+    const byAreas = areaSensors.get(entities) ?? new Map();
+    areaSensors.set(entities, byAreas);
+    const key = areas.join(",");
+    const kept = byAreas.get(key);
+    if (kept && kept.devices === hass.devices) return kept.found;
+    const found = Object.keys(entities)
+        .filter((entity) => entity.startsWith("sensor.") && !entities[entity]?.hidden)
+        .map((entity) => ({ entity, area: areaOf(hass, entity) }))
+        .filter((sensor) => sensor.area && areas.includes(sensor.area))
+        .sort((a, b) => areas.indexOf(a.area!) - areas.indexOf(b.area!) || a.entity.localeCompare(b.entity))
+        .map((sensor) => sensor.entity);
+    byAreas.set(key, { devices: hass.devices, found });
+    return found;
+}
+
 /** The sensors the configuration names that Home Assistant doesn't have: its consumers', less the excluded, and the home's. */
 export function missingOf(hass: HomeAssistant, config: PowerConsumersCardConfig): string[] {
     const excluded = new Set(config.exclude ?? []);
@@ -175,13 +200,8 @@ export function consumersOf(
     }
     const areas = config.areas ?? [];
     if (areas.length) {
-        const inAreas = Object.values(hass.states)
-            .filter((state) => isPowerSensor(state) && !hass.entities?.[state!.entity_id]?.hidden)
-            .map((state) => ({ entity: state!.entity_id, area: areaOf(hass, state!.entity_id) }))
-            .filter((found) => found.area && areas.includes(found.area))
-            .sort((a, b) => areas.indexOf(a.area!) - areas.indexOf(b.area!) || a.entity.localeCompare(b.entity));
-        for (const found of inAreas) {
-            if (!items.has(found.entity)) items.set(found.entity, { entity: found.entity });
+        for (const entity of sensorsIn(hass, areas)) {
+            if (isPowerSensor(hass.states[entity]) && !items.has(entity)) items.set(entity, { entity });
         }
     }
     const shown = [...items.values()].filter((item) => !excluded.has(item.entity) && hass.states[item.entity]);
@@ -254,11 +274,12 @@ export function rest(outer: number[], inner: number[][]): number[] {
     return outer.map((value, i) => Math.max(0, value - inner.reduce((sum, values) => sum + (values[i] ?? 0), 0)));
 }
 
-/** The start of the hour a moment is in, in milliseconds. */
+/**
+ * The start of the recorder's hour a moment is in, in milliseconds. The recorder's hours are UTC's, whatever the zone, so
+ * in a zone half an hour off UTC they start at half past.
+ */
 export function hourStart(ms: number): number {
-    const date = new Date(ms);
-    date.setMinutes(0, 0, 0);
-    return date.getTime();
+    return Math.floor(ms / HOUR_MS) * HOUR_MS;
 }
 
 /** Hourly means by their hour's start, from the recorder's rows. */
@@ -299,24 +320,47 @@ export function lastDayEnergy(day: number[], now: number): number {
  * What a consumer draws even at night: the lowest hourly mean of each night's quiet hours, and of those nights the
  * middle one, so one night away or one night of laundry doesn't decide it. Undefined without a night to go by.
  */
-export function baseline(hours: Map<number, number>, now: number): number | undefined {
+export function baseline(hours: Map<number, number>, now: number, timeZone?: string): number | undefined {
     const nights: number[] = [];
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    for (let day = 0; day < HISTORY_DAYS; day++) {
-        const midnight = new Date(today);
-        midnight.setDate(today.getDate() - day);
-        // The recorder has a mean only for an hour that has ended, so a night still under way counts its hours so far.
-        const values = NIGHT_HOURS.map((hour) => {
-            const at = new Date(midnight);
-            at.setHours(hour);
-            return hours.get(at.getTime());
-        }).filter((value): value is number => value !== undefined);
+    // The recorder has a mean only for an hour that has ended, so a night still under way counts its hours so far.
+    for (const night of quietHours(now, timeZone)) {
+        const values = night.map((hour) => hours.get(hour)).filter((value): value is number => value !== undefined);
         if (values.length) nights.push(Math.min(...values));
     }
     if (!nights.length) return undefined;
     nights.sort((a, b) => a - b);
     return nights[Math.floor((nights.length - 1) / 2)];
+}
+
+/** The quiet hours last worked out, as the same are asked for each consumer and every redraw until the next hour. */
+let quiet: { key: string; nights: number[][] } | undefined;
+
+/**
+ * The starts of each night's quiet hours (NIGHT_HOURS) in the last week, by the clock of the zone given or the browser's,
+ * night by night. A night is the zone's own, so one with a clock change has an hour more or less.
+ */
+export function quietHours(now: number, timeZone?: string): number[][] {
+    const current = hourStart(now);
+    const key = `${current} ${timeZone ?? ""}`;
+    if (quiet?.key !== key) {
+        const format = new Intl.DateTimeFormat("en", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "numeric",
+            hourCycle: "h23",
+        });
+        const nights = new Map<string, number[]>();
+        for (let at = current - (HISTORY_DAYS * 24 - 1) * HOUR_MS; at <= current; at += HOUR_MS) {
+            const parts = Object.fromEntries(format.formatToParts(at).map((part) => [part.type, part.value]));
+            if (!NIGHT_HOURS.includes(Number(parts.hour))) continue;
+            const day = `${parts.year}-${parts.month}-${parts.day}`;
+            nights.set(day, [...(nights.get(day) ?? []), at]);
+        }
+        quiet = { key, nights: [...nights.values()] };
+    }
+    return quiet.nights;
 }
 
 /**
