@@ -34,7 +34,7 @@ import {
     unusual,
     watts,
 } from "./consumers";
-import type { Consumer } from "./consumers";
+import type { Consumer, WashData } from "./consumers";
 import "./editor";
 import { ScrollFade, fadeStyles } from "./fade";
 import type { HomeAssistant, StatisticRow } from "./hass";
@@ -96,6 +96,16 @@ const FETCH_DAYS = 8;
 
 const LAYOUTS = ["full", "line"];
 const CHART_ROWS = [1, 2, 3];
+
+/** An appliance's cycle as its row shows it, the times in minutes. */
+interface Cycle {
+    entity: string;
+    title?: string;
+    left?: number;
+    progress?: number;
+    elapsed?: number;
+    phase?: string;
+}
 
 /** WashData's program states that name no program (its sensor.py, 0.6.2). */
 const NO_PROGRAM = ["off", "none", "unknown", "unavailable", "starting", "detecting...", ""];
@@ -1350,36 +1360,18 @@ export class PowerConsumersCard extends LitElement {
         </div>`;
     }
 
-    /**
-     * A WashData appliance's cycle while it runs: its program, or its state without one, the time left, the phase and
-     * how far it has got.
-     */
+    /** An appliance's cycle while it runs, when Run Cycle Planner or WashData follows it. */
     private cycle(consumer: Consumer): TemplateResult | typeof nothing {
-        const wd = consumer.washdata;
-        const states = this.hass!.states;
-        if (!wd?.running || states[wd.running]?.state !== "on") return nothing;
-        const shown = (entity?: string) => {
-            const state = entity ? states[entity] : undefined;
-            if (!state || ["unknown", "unavailable", ""].includes(state.state)) return undefined;
-            return this.hass!.formatEntityState?.(state) ?? state.state;
-        };
-        // Between programs, or before it knows one, WashData's program reads as one of these, which name no program.
-        const program = wd.program ? states[wd.program]?.state : undefined;
-        const title = (program && !NO_PROGRAM.includes(program) ? shown(wd.program) : undefined) ?? shown(wd.state);
-        const number = (entity?: string) => (entity ? parseFloat(states[entity]?.state ?? "") : NaN);
-        const minutes = number(wd.remaining);
-        // Progress means something only with a time left, which a program gives. An appliance without programs, such as a
-        // threshold device, shows how long it has run instead.
-        const known = Number.isFinite(minutes);
-        const progress = known ? number(wd.progress) : NaN;
-        const elapsed = number(wd.elapsed);
-        const phase = shown(wd.phase);
-        const side = known
-            ? this.format(this.text("common.minutes_left"), { minutes: Math.round(minutes) })
-            : Number.isFinite(elapsed)
-              ? this.format(this.text("common.minutes_running"), { minutes: Math.round(elapsed) })
-              : undefined;
-        return html`<button class="cycle" @click=${() => this.moreInfo(wd.state ?? wd.running!)}>
+        const cycle = this.plannerCycle(consumer.running) ?? this.washdataCycle(consumer.washdata);
+        if (!cycle) return nothing;
+        const { entity, title, left, progress = NaN, elapsed = NaN, phase } = cycle;
+        const side =
+            left !== undefined
+                ? this.format(this.text("common.minutes_left"), { minutes: Math.round(left) })
+                : Number.isFinite(elapsed)
+                  ? this.format(this.text("common.minutes_running"), { minutes: Math.round(elapsed) })
+                  : undefined;
+        return html`<button class="cycle" @click=${() => this.moreInfo(entity)}>
             <span class="cycle-top">
                 <span>${title ?? this.text("common.running")}</span>
                 ${side ? html`<span class="cycle-left">${side}</span>` : nothing}
@@ -1393,6 +1385,45 @@ export class PowerConsumersCard extends LitElement {
             }
             ${Number.isFinite(progress) ? html`<span class="cycle-bar"><i style="width: ${Math.min(100, Math.max(0, progress))}%"></i></span>` : nothing}
         </button>`;
+    }
+
+    /** The run under way of a Run Cycle Planner device, from its running sensor's attributes. */
+    private plannerCycle(entity?: string): Cycle | undefined {
+        const state = entity ? this.hass!.states[entity] : undefined;
+        if (state?.state !== "on" || this.hass!.entities?.[entity!]?.platform !== "run_cycle_planner") return undefined;
+        const { program, start, end } = state.attributes as { program?: string | null; start?: string; end?: string | null };
+        const now = Date.now();
+        const from = Date.parse(start ?? "");
+        const to = Date.parse(end ?? "");
+        const cycle: Cycle = { entity: entity!, title: program ?? undefined, elapsed: (now - from) / 60_000 };
+        // A run that has gone on past its end shows how long it has run, like one whose end isn't known.
+        return to > now ? { ...cycle, left: Math.ceil((to - now) / 60_000), progress: ((now - from) / (to - from)) * 100 } : cycle;
+    }
+
+    /** A WashData appliance's cycle: its program, or its state without one, the time left, the phase and the progress. */
+    private washdataCycle(wd?: WashData): Cycle | undefined {
+        const states = this.hass!.states;
+        if (!wd?.running || states[wd.running]?.state !== "on") return undefined;
+        const shown = (entity?: string) => {
+            const state = entity ? states[entity] : undefined;
+            if (!state || ["unknown", "unavailable", ""].includes(state.state)) return undefined;
+            return this.hass!.formatEntityState?.(state) ?? state.state;
+        };
+        // Between programs, or before it knows one, WashData's program reads as one of these, which name no program.
+        const program = wd.program ? states[wd.program]?.state : undefined;
+        const number = (entity?: string) => (entity ? parseFloat(states[entity]?.state ?? "") : NaN);
+        const minutes = number(wd.remaining);
+        // Progress means something only with a time left, which a program gives. An appliance without programs, such as a
+        // threshold device, shows how long it has run instead.
+        const known = Number.isFinite(minutes);
+        return {
+            entity: wd.state ?? wd.running,
+            title: (program && !NO_PROGRAM.includes(program) ? shown(wd.program) : undefined) ?? shown(wd.state),
+            left: known ? minutes : undefined,
+            progress: known ? number(wd.progress) : undefined,
+            elapsed: number(wd.elapsed),
+            phase: shown(wd.phase),
+        };
     }
 
     private extra(extra: Extra, all: Consumer[], now: number, house: number | null): TemplateResult | typeof nothing {

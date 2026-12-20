@@ -385,3 +385,29 @@ describe("keeping up", () => {
         expect(ranges).toHaveBeenCalled();
     });
 });
+
+describe("a Run Cycle Planner device's run", () => {
+    const MINUTE = 60_000;
+    const running = (attributes: Record<string, unknown>, platform = "run_cycle_planner") => {
+        const home = hass();
+        const entity_id = "binary_sensor.kettle_running";
+        home.states[entity_id] = { entity_id, state: "on", last_changed: new Date().toISOString(), attributes };
+        home.entities = { [entity_id]: { entity_id, platform } };
+        return card({ entities: [{ entity: "sensor.kettle", running: entity_id }] }, home);
+    };
+    const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE).toISOString();
+
+    it("shows its program, the time left and the progress", async () => {
+        const root = await running({ program: "Boil", start: at(-30), end: at(90) });
+        expect(text(root.querySelector(".cycle"))).toBe("Boil 90 min left 25 %");
+    });
+
+    it("shows how long it has run without an end, or past it", async () => {
+        expect(text((await running({ program: null, start: at(-30), end: null })).querySelector(".cycle"))).toBe("Running running 30 min");
+        expect(text((await running({ program: "Boil", start: at(-30), end: at(-1) })).querySelector(".cycle"))).toBe("Boil running 30 min");
+    });
+
+    it("is not looked for in another integration's running sensor", async () => {
+        expect((await running({ start: at(-30) }, "template")).querySelector(".cycle")).toBeNull();
+    });
+});

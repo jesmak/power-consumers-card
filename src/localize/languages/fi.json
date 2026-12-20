@@ -86,7 +86,7 @@
         "item_always_on": "Aina päällä",
         "item_always_on_helper": "Käy tarkoituksella koko ajan, joten yökulutus ei laske sitä mukaan",
         "item_running": "Käyntianturi",
-        "item_running_helper": "Binäärianturi, joka on päällä laitteen käydessä. Näkyy Laitteet-osiossa.",
+        "item_running_helper": "Binäärianturi, joka on päällä laitteen käydessä. Näkyy Laitteet-osiossa. Jos käytät Run Cycle Plannerin binäärianturia, myös ajon tiedot näytetään laitteen rivillä.",
         "item_alerts": "Huomiot",
         "item_alerts_helper": "Pois päältä jättää kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei käytetä joka päivä",
         "item_washdata": "WashData-laite",

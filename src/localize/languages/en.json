@@ -86,7 +86,7 @@
         "item_always_on": "Always on",
         "item_always_on_helper": "Runs all the time by design, so the night-time draw leaves it out",
         "item_running": "Running sensor",
-        "item_running_helper": "A binary sensor that is on while the appliance runs. Shown under Appliances.",
+        "item_running_helper": "A binary sensor that is on while the appliance runs. Shown under Appliances. With Run Cycle Planner's binary sensor, the run's details are also shown on the appliance's row.",
         "item_alerts": "Alerts",
         "item_alerts_helper": "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
         "item_washdata": "WashData appliance",

@@ -11,7 +11,7 @@ export interface ItemConfig {
     toggle?: boolean;
     /** Runs all the time by design, such as a fridge, so the baseline leaves it out. */
     always_on?: boolean;
-    /** A binary sensor that is on while the appliance runs, for the devices extra. */
+    /** A binary sensor that is on while the appliance runs, for the devices extra. Run Cycle Planner's has the run for the row. */
     running?: string;
     /** False leaves the consumer out of the alerts extra, such as an appliance not used every day. */
     alerts?: boolean;

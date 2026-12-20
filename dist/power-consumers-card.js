@@ -1464,7 +1464,7 @@ var en_default = {
     item_always_on: "Always on",
     item_always_on_helper: "Runs all the time by design, so the night-time draw leaves it out",
     item_running: "Running sensor",
-    item_running_helper: "A binary sensor that is on while the appliance runs. Shown under Appliances.",
+    item_running_helper: "A binary sensor that is on while the appliance runs. Shown under Appliances. With Run Cycle Planner's binary sensor, the run's details are also shown on the appliance's row.",
     item_alerts: "Alerts",
     item_alerts_helper: "Off leaves the consumer out of Worth a look, such as an appliance not used every day",
     item_washdata: "WashData appliance",
@@ -1618,7 +1618,7 @@ var fi_default = {
     item_always_on: "Aina p\xE4\xE4ll\xE4",
     item_always_on_helper: "K\xE4y tarkoituksella koko ajan, joten y\xF6kulutus ei laske sit\xE4 mukaan",
     item_running: "K\xE4yntianturi",
-    item_running_helper: "Bin\xE4\xE4rianturi, joka on p\xE4\xE4ll\xE4 laitteen k\xE4ydess\xE4. N\xE4kyy Laitteet-osiossa.",
+    item_running_helper: "Bin\xE4\xE4rianturi, joka on p\xE4\xE4ll\xE4 laitteen k\xE4ydess\xE4. N\xE4kyy Laitteet-osiossa. Jos k\xE4yt\xE4t Run Cycle Plannerin bin\xE4\xE4rianturia, my\xF6s ajon tiedot n\xE4ytet\xE4\xE4n laitteen rivill\xE4.",
     item_alerts: "Huomiot",
     item_alerts_helper: "Pois p\xE4\xE4lt\xE4 j\xE4tt\xE4\xE4 kuluttajan pois Huomioitavaa-osiosta, esimerkiksi laitteen, jota ei k\xE4ytet\xE4 joka p\xE4iv\xE4",
     item_washdata: "WashData-laite",
@@ -3913,29 +3913,13 @@ var PowerConsumersCard = class extends i4 {
             ${content}
         </div>`;
   }
-  /**
-   * A WashData appliance's cycle while it runs: its program, or its state without one, the time left, the phase and
-   * how far it has got.
-   */
+  /** An appliance's cycle while it runs, when Run Cycle Planner or WashData follows it. */
   cycle(consumer) {
-    const wd = consumer.washdata;
-    const states = this.hass.states;
-    if (!wd?.running || states[wd.running]?.state !== "on") return A;
-    const shown = (entity) => {
-      const state = entity ? states[entity] : void 0;
-      if (!state || ["unknown", "unavailable", ""].includes(state.state)) return void 0;
-      return this.hass.formatEntityState?.(state) ?? state.state;
-    };
-    const program = wd.program ? states[wd.program]?.state : void 0;
-    const title = (program && !NO_PROGRAM.includes(program) ? shown(wd.program) : void 0) ?? shown(wd.state);
-    const number = (entity) => entity ? parseFloat(states[entity]?.state ?? "") : NaN;
-    const minutes = number(wd.remaining);
-    const known = Number.isFinite(minutes);
-    const progress = known ? number(wd.progress) : NaN;
-    const elapsed = number(wd.elapsed);
-    const phase = shown(wd.phase);
-    const side = known ? this.format(this.text("common.minutes_left"), { minutes: Math.round(minutes) }) : Number.isFinite(elapsed) ? this.format(this.text("common.minutes_running"), { minutes: Math.round(elapsed) }) : void 0;
-    return b2`<button class="cycle" @click=${() => this.moreInfo(wd.state ?? wd.running)}>
+    const cycle = this.plannerCycle(consumer.running) ?? this.washdataCycle(consumer.washdata);
+    if (!cycle) return A;
+    const { entity, title, left, progress = NaN, elapsed = NaN, phase } = cycle;
+    const side = left !== void 0 ? this.format(this.text("common.minutes_left"), { minutes: Math.round(left) }) : Number.isFinite(elapsed) ? this.format(this.text("common.minutes_running"), { minutes: Math.round(elapsed) }) : void 0;
+    return b2`<button class="cycle" @click=${() => this.moreInfo(entity)}>
             <span class="cycle-top">
                 <span>${title ?? this.text("common.running")}</span>
                 ${side ? b2`<span class="cycle-left">${side}</span>` : A}
@@ -3945,6 +3929,39 @@ var PowerConsumersCard = class extends i4 {
                       </span>` : A}
             ${Number.isFinite(progress) ? b2`<span class="cycle-bar"><i style="width: ${Math.min(100, Math.max(0, progress))}%"></i></span>` : A}
         </button>`;
+  }
+  /** The run under way of a Run Cycle Planner device, from its running sensor's attributes. */
+  plannerCycle(entity) {
+    const state = entity ? this.hass.states[entity] : void 0;
+    if (state?.state !== "on" || this.hass.entities?.[entity]?.platform !== "run_cycle_planner") return void 0;
+    const { program, start, end } = state.attributes;
+    const now = Date.now();
+    const from = Date.parse(start ?? "");
+    const to = Date.parse(end ?? "");
+    const cycle = { entity, title: program ?? void 0, elapsed: (now - from) / 6e4 };
+    return to > now ? { ...cycle, left: Math.ceil((to - now) / 6e4), progress: (now - from) / (to - from) * 100 } : cycle;
+  }
+  /** A WashData appliance's cycle: its program, or its state without one, the time left, the phase and the progress. */
+  washdataCycle(wd) {
+    const states = this.hass.states;
+    if (!wd?.running || states[wd.running]?.state !== "on") return void 0;
+    const shown = (entity) => {
+      const state = entity ? states[entity] : void 0;
+      if (!state || ["unknown", "unavailable", ""].includes(state.state)) return void 0;
+      return this.hass.formatEntityState?.(state) ?? state.state;
+    };
+    const program = wd.program ? states[wd.program]?.state : void 0;
+    const number = (entity) => entity ? parseFloat(states[entity]?.state ?? "") : NaN;
+    const minutes = number(wd.remaining);
+    const known = Number.isFinite(minutes);
+    return {
+      entity: wd.state ?? wd.running,
+      title: (program && !NO_PROGRAM.includes(program) ? shown(wd.program) : void 0) ?? shown(wd.state),
+      left: known ? minutes : void 0,
+      progress: known ? number(wd.progress) : void 0,
+      elapsed: number(wd.elapsed),
+      phase: shown(wd.phase)
+    };
   }
   extra(extra, all, now, house) {
     if (extra === "devices") return this.devices(all);
