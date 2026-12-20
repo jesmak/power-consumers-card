@@ -94,7 +94,7 @@ A consumer in `entities` can be an object with these:
 | `switch`    | string  | The switch or light the row's power button turns                                                                                                              | The device's own switch (see below)   |
 | `toggle`    | boolean | `false` keeps the row's icon from turning its switch, such as for a fridge                                                                                    | `true`                                |
 | `always_on` | boolean | Runs all the time by design, such as a fridge or a heat pump, so the `baseline` extra leaves it out                                                           | `false`                               |
-| `running`   | string  | A binary sensor that is on while the appliance runs, for the `devices` extra                                                                                  |                                       |
+| `running`   | string  | A binary sensor that is on while the appliance runs, for the `devices` extra. [Run Cycle Planner](#run-cycle-planner)'s also shows the run on the row         |                                       |
 | `alerts`    | boolean | `false` leaves the consumer out of the `alerts` extra, such as an appliance not used every day                                                                | `true`                                |
 | `washdata`  | string  | A [WashData](#washdata) appliance's device id, whose cycle the row shows while it runs                                                                        | The power sensor's own, if WashData's |
 | `chart_max` | number  | The watts at which the line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line                            | The most drawn                        |
@@ -161,6 +161,12 @@ The extras come in this order, below the list or as tabs, whatever order `extras
   twice a week and so always stands out.
 - **`devices`** lists the consumers given a `running` sensor, those running first, each with how long it has run or
   stood. Any binary sensor works, such as a threshold helper on the plug's power or an appliance's own integration.
+
+### Run Cycle Planner
+
+[Run Cycle Planner](https://github.com/jesmak/run_cycle_planner) records an appliance's runs and finds their cheapest
+start. When a consumer's `running` is the running sensor of one of its devices, the row shows the run while it lasts,
+with the program, the time left and a bar of its progress. Without a known end it shows how long the appliance has run.
 
 ### WashData
 
