@@ -3526,7 +3526,14 @@
                 "title": "Power",
                 "rooms": "tiles",
                 "row_style": "blocks",
-                "group_by_area": true,
+                "groups": [
+                    { "areas": ["living_room"] },
+                    { "areas": ["kitchen"] },
+                    { "areas": ["office"] },
+                    { "areas": ["utility"] },
+                    { "areas": ["hallway"] },
+                    { "areas": ["garden"] }
+                ],
                 "show": "fold"
             }
         },

@@ -6,6 +6,9 @@ import {
     consumersOf,
     deviceName,
     everyone,
+    grouped,
+    groupName,
+    groupsOf,
     hourStart,
     lastDay,
     lastDayEnergy,
@@ -450,6 +453,65 @@ describe("sorting and splitting", () => {
             ["HALL", ["c"]],
             [undefined, ["a"]],
         ]);
+    });
+
+    describe("in groups", () => {
+        const placed = (entity: string, area?: string) => ({ ...c(entity, 1, 0), area });
+        const list = [placed("a"), placed("b", "office"), placed("c", "hall"), placed("d", "office"), placed("e", "attic")];
+        const lay = (groups: Parameters<typeof grouped>[1], fixed = false) =>
+            grouped(list, groups, fixed).map((g) => [g.group?.name ?? null, g.consumers.map((x) => x.entity).join("")]);
+
+        it("puts each in the group that names it before one that has its area, the rest last", () => {
+            expect(
+                lay([
+                    { name: "Office", areas: ["office"] },
+                    { name: "Mine", entities: ["d", "c"] },
+                ]),
+            ).toEqual([
+                ["Office", "b"],
+                ["Mine", "cd"],
+                [null, "ae"],
+            ]);
+            // One in two groups stays in the first of them.
+            expect(
+                lay([
+                    { name: "One", entities: ["b"] },
+                    { name: "Two", entities: ["b"], areas: ["office"] },
+                ]),
+            ).toEqual([
+                ["One", "b"],
+                ["Two", "d"],
+                [null, "ace"],
+            ]);
+        });
+
+        it("orders the groups by their first consumer, or as configured, an empty one too", () => {
+            const groups = [{ name: "None" }, { name: "Attic", areas: ["attic"] }, { name: "Office", areas: ["office"] }];
+            expect(lay(groups).map(([name]) => name)).toEqual(["Office", "Attic", "None", null]);
+            expect(lay(groups, true).map(([name]) => name)).toEqual(["None", "Attic", "Office", null]);
+        });
+
+        it("reads group_by_area as a group for each area, unless there are groups", () => {
+            expect(groupsOf({ type: "x", group_by_area: true }, list)).toEqual([
+                { areas: ["office"] },
+                { areas: ["hall"] },
+                { areas: ["attic"] },
+            ]);
+            expect(groupsOf({ type: "x", group_by_area: true, groups: [{ name: "Mine" }] }, list)).toEqual([{ name: "Mine" }]);
+            expect(groupsOf({ type: "x" }, list)).toEqual([]);
+        });
+
+        it("names a group by its title, its areas or its switch", () => {
+            const hass = {
+                states: { "input_boolean.heat": { ...plain("input_boolean.heat"), attributes: { friendly_name: "Heating" } } },
+                areas: { office: { area_id: "office", name: "Office" } },
+            } as unknown as HomeAssistant;
+            expect(groupName(hass, { name: "Mine", areas: ["office"] })).toBe("Mine");
+            expect(groupName(hass, { name: " ", areas: ["office", "gone"], switch: "input_boolean.heat" })).toBe("Office, gone");
+            expect(groupName(hass, { switch: "input_boolean.heat" })).toBe("Heating");
+            expect(groupName(hass, { entities: ["a"] })).toBeUndefined();
+            expect(groupName(hass, { switch: "input_boolean.gone" })).toBeUndefined();
+        });
     });
 
     it("keeps the configured order when asked", () => {

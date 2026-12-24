@@ -6,7 +6,7 @@
  */
 import { DEFAULT_IDLE_BELOW, DEFAULT_TOP_COUNT, HISTORY_DAYS, NIGHT_HOURS, UNUSUAL_MIN_KWH, UNUSUAL_RATIO } from "./const";
 import type { HassEntity, HomeAssistant, StatisticRow } from "./hass";
-import type { ItemConfig, PowerConsumersCardConfig } from "./types";
+import type { GroupConfig, ItemConfig, PowerConsumersCardConfig } from "./types";
 
 const HOUR_MS = 3_600_000;
 
@@ -14,6 +14,7 @@ export interface Consumer {
     entity: string;
     name: string;
     icon?: string;
+    iconOff?: string;
     area?: string;
     areaName?: string;
     /** Watts now, or null while the sensor is unavailable. */
@@ -178,11 +179,12 @@ function sensorsIn(hass: HomeAssistant, areas: string[]): string[] {
     return found;
 }
 
-/** The sensors the configuration names that Home Assistant doesn't have: its consumers', less the excluded, and the home's. */
+/** What the configuration names and Home Assistant doesn't have: its consumers, less the excluded, the home's total and the groups' switches. */
 export function missingOf(hass: HomeAssistant, config: PowerConsumersCardConfig): string[] {
     const excluded = new Set(config.exclude ?? []);
     const named = (config.entities ?? []).map((entry) => (typeof entry === "string" ? entry : entry?.entity));
-    const wanted = [...named.filter((entity) => !excluded.has(entity)), config.house_total];
+    const switches = (config.groups ?? []).map((group) => group.switch);
+    const wanted = [...named.filter((entity) => !excluded.has(entity)), config.house_total, ...switches];
     return [...new Set(wanted)].filter((entity): entity is string => Boolean(entity) && !hass.states[entity!]);
 }
 
@@ -221,6 +223,7 @@ export function consumersOf(
             entity: item.entity,
             name: item.name || name(state, !!device && perDevice.get(device)! > 1),
             icon: item.icon,
+            iconOff: item.icon_off,
             area,
             areaName,
             power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
@@ -427,6 +430,43 @@ export function byArea(consumers: Consumer[]): { area?: string; name?: string; c
     }
     const list = [...groups.values()];
     return [...list.filter((g) => g.area), ...list.filter((g) => !g.area)];
+}
+
+/** The configured groups, or for a card from before them with `group_by_area`, one for each area its consumers are in. */
+export function groupsOf(config: PowerConsumersCardConfig, consumers: Consumer[]): GroupConfig[] {
+    if (config.groups) return config.groups;
+    if (!config.group_by_area) return [];
+    return byArea(consumers).flatMap((g) => (g.area ? [{ areas: [g.area] }] : []));
+}
+
+/** A group's title: its own, or its areas' names, or without areas its switch's name. None when it has none of these. */
+export function groupName(hass: HomeAssistant, group: GroupConfig): string | undefined {
+    const own = group.name == null ? "" : String(group.name).trim();
+    if (own) return own;
+    if (group.areas?.length) return group.areas.map((area) => hass.areas?.[area]?.name ?? area).join(", ");
+    const state = group.switch ? hass.states[group.switch] : undefined;
+    return state && deviceName(hass, state, true);
+}
+
+/** A group's consumers with the group itself, or without one those in no group. */
+export interface Group {
+    group?: GroupConfig;
+    consumers: Consumer[];
+}
+
+/**
+ * The consumers in their groups, each in the first that names it, or else in the first that has its area. The groups come
+ * in the order of their first consumer, as the rows do, or as configured with `fixed`. An empty group is there too, after
+ * the others, as it may have a switch to show, and those in no group are last.
+ */
+export function grouped(consumers: Consumer[], groups: GroupConfig[], fixed: boolean): Group[] {
+    const homeOf = (c: Consumer) =>
+        groups.find((g) => g.entities?.includes(c.entity)) ?? groups.find((g) => c.area !== undefined && g.areas?.includes(c.area));
+    const homes = consumers.map(homeOf);
+    const place = (group: GroupConfig) => (homes.includes(group) ? homes.indexOf(group) : consumers.length);
+    const ordered = fixed ? groups : [...groups].sort((a, b) => place(a) - place(b));
+    const members = (group?: GroupConfig) => consumers.filter((_, i) => homes[i] === group);
+    return [...ordered.map((group) => ({ group, consumers: members(group) })), { consumers: members() }];
 }
 
 /** Watts added up, the unavailable counting as nothing. */

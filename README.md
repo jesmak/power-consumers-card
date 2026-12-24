@@ -63,7 +63,7 @@ consumer from an area sets `exclude`.
 | `idle_below`         | number  | Below this many watts a consumer is idle, in every `show` mode. An idle consumer isn't counted as in use in the header, its row is drawn as idle, and `fold` folds it                                                                                                                          | 10              |
 | `sort`               | string  | `power` sorts by the draw now, `fixed` keeps the order of `entities` and then of `areas`                                                                                                                                                                                                       | `power`         |
 | `row_style`          | string  | A row's graph. `bar` draws a bar of the draw now and a line of the last 24 hours, `blocks` a block for each hour, coloured by what was drawn                                                                                                                                                   | `bar`           |
-| `group_by_area`      | boolean | Groups the rows by area, each group under its area's name and total                                                                                                                                                                                                                            | `false`         |
+| `groups`             | list    | Groups of consumers, each under its title and total, with a switch of its own if it has one (see [Groups](#groups))                                                                                                                                                                            |                 |
 | `toggles`            | boolean | Makes each row's round icon a power button for its switch, green while the switch is on. A row it can't turn, with no switch it knows or `toggle: false`, shows its icon on a plain circle, the icon still green while it is on, by its switch or else by drawing at least `idle_below`        | `false`         |
 | `chart_max`          | number  | The watts at which every consumer's line of the last 24 hours reaches its top, unless more was drawn, so a standby's few watts stay a flat line. A consumer's own `chart_max` wins                                                                                                             | The most drawn  |
 | `rooms`              | string  | The areas above the list, as `pills` or `tiles` with each one's draw. Choosing one shows only its consumers. `none` leaves them out                                                                                                                                                            | `none`          |
@@ -91,6 +91,7 @@ A consumer in `entities` can be an object with these:
 | `entity`    | string  | The power sensor                                                                                                                                              | required                              |
 | `name`      | string  | The name shown                                                                                                                                                | The device's name, or the entity's    |
 | `icon`      | string  | The icon shown                                                                                                                                                | The switch's icon, or the sensor's    |
+| `icon_off`  | string  | The icon shown in its place while the consumer is off, by its switch or else by drawing less than `idle_below`                                                | The same as when on                   |
 | `switch`    | string  | The switch or light the row's power button turns                                                                                                              | The device's own switch (see below)   |
 | `toggle`    | boolean | `false` keeps the row's icon from turning its switch, such as for a fridge                                                                                    | `true`                                |
 | `always_on` | boolean | Runs all the time by design, such as a fridge or a heat pump, so the `baseline` extra leaves it out                                                           | `false`                               |
@@ -103,6 +104,15 @@ A consumer in `entities` can be an object with these:
 The card finds a consumer's switch on the power sensor's device. It takes the device's switch or light that is no
 setting and has no name of its own, as a plug's main switch has none, and a switch over a light made of it. A device
 with several, such as a two-gang wall switch, gets no power button unless `switch` names one.
+
+A group in `groups` has these, all of them optional:
+
+| Name       | Type   | Description                                                                       | Default                                         |
+| ---------- | ------ | --------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `name`     | string | The group's title                                                                 | Its areas' names, or without areas its switch's |
+| `areas`    | list   | Area ids. The card's consumers in them are in the group                           |                                                 |
+| `entities` | list   | Power sensors of the card's consumers, which are in the group whatever their area |                                                 |
+| `switch`   | string | A switch, a light or a helper that the switch beside the title turns              | No switch                                       |
 
 ## What it shows
 
@@ -178,6 +188,20 @@ own. A consumer is a WashData appliance when its power sensor is WashData's own,
 power, or when `washdata` names the appliance's device, such as for a plug that keeps its own power sensor. The card
 finds the appliance's entities on its device by what WashData calls them, in any language.
 
+### Groups
+
+A group picks its consumers from those the card has by its own `areas` and `entities`, so a consumer's name, icon and
+switch are set there and not in the group. A consumer is in the group that names it in `entities`, or else in the first
+group that has its area. Those in no group come last, under Others.
+
+Each group shows its consumers' draw added up, those folded away included, unless it has every consumer, as the header
+then says the same. The groups are ordered as the rows are, by their largest consumer, or with `sort: fixed` as they are
+listed. A group with a switch stays in view even when all its consumers are folded away. Choosing a room shows its
+consumers without the groups.
+
+The group's switch turns only the entity named in `switch`, not its consumers' switches one by one. To turn them all, name
+a helper that they follow, such as a switch group or a toggle with an automation.
+
 ### Meters in an area
 
 A power sensor in an area is taken as a consumer whatever it measures. An electricity meter reader, a charger that
@@ -191,9 +215,9 @@ A plug that measures one device, in a wall socket that is measured too, would co
 `inside` with the socket's power sensor. When both are in the card, the socket's row shows what it measures, the plugs
 inside it are set in under it one row each, and a last row shows what the socket draws besides them, never below 0 W,
 as two meters seldom agree to the watt. The header, the chart, the rooms, the night-time draw and the share count the
-socket alone, as it already holds the plugs. The appliances and the alerts list each plug as a consumer of its own. A
-group folds and counts towards `count` as one, by the socket. When the socket isn't in the card, the plug is a consumer
-like any other.
+socket alone, as it already holds the plugs. The appliances and the alerts list each plug as a consumer of its own. The
+socket and its plugs fold and count towards `count` as one, by the socket, and are in the socket's group, as naming a
+plug in a group has no effect. When the socket isn't in the card, the plug is a consumer like any other.
 
 ## Sizes
 
@@ -288,6 +312,40 @@ entities:
 extras:
   - devices
 ```
+
+### Heaters in groups with a switch each
+
+```yaml
+type: custom:power-consumers-card
+title: Heaters
+sort: fixed
+toggles: true
+entities:
+  - entity: sensor.living_room_heater_power
+    icon: mdi:radiator
+    icon_off: mdi:radiator-off
+  - entity: sensor.bedroom_heater_power
+    icon: mdi:radiator
+    icon_off: mdi:radiator-off
+  - entity: sensor.garage_heater_power
+    icon: mdi:radiator
+    icon_off: mdi:radiator-off
+groups:
+  - name: House
+    switch: input_boolean.house_heating
+    entities:
+      - sensor.living_room_heater_power
+      - sensor.bedroom_heater_power
+  - name: Garage
+    switch: input_boolean.garage_heating
+    entities:
+      - sensor.garage_heater_power
+```
+
+## Upgrading from 2.0
+
+`groups` replaces `group_by_area`. A card that has `group_by_area: true` still shows a group for each area, and the visual
+editor writes them as `groups` the next time the card is changed in it. Consumers without an area are now under Others.
 
 ## Upgrading from 1.x
 

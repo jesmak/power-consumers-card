@@ -1,4 +1,4 @@
-/*! power-consumers-card 2.0.0 | MIT License */
+/*! power-consumers-card 2.1.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -740,7 +740,7 @@ var o6 = e5(class extends i5 {
 });
 
 // src/const.ts
-var CARD_VERSION = "2.0.0";
+var CARD_VERSION = "2.1.0";
 var DEFAULT_ICON = "mdi:flash";
 function iconOf(config) {
   return config.icon ?? DEFAULT_ICON;
@@ -840,7 +840,8 @@ function sensorsIn(hass, areas) {
 function missingOf(hass, config) {
   const excluded = new Set(config.exclude ?? []);
   const named = (config.entities ?? []).map((entry) => typeof entry === "string" ? entry : entry?.entity);
-  const wanted = [...named.filter((entity) => !excluded.has(entity)), config.house_total];
+  const switches = (config.groups ?? []).map((group) => group.switch);
+  const wanted = [...named.filter((entity) => !excluded.has(entity)), config.house_total, ...switches];
   return [...new Set(wanted)].filter((entity) => Boolean(entity) && !hass.states[entity]);
 }
 function consumersOf(hass, config, name) {
@@ -873,6 +874,7 @@ function consumersOf(hass, config, name) {
       entity: item.entity,
       name: item.name || name(state, !!device && perDevice.get(device) > 1),
       icon: item.icon,
+      iconOff: item.icon_off,
       area,
       areaName,
       power: state.state === "unavailable" || state.state === "unknown" ? null : watts(state),
@@ -1025,6 +1027,26 @@ function byArea(consumers) {
   const list = [...groups.values()];
   return [...list.filter((g2) => g2.area), ...list.filter((g2) => !g2.area)];
 }
+function groupsOf(config, consumers) {
+  if (config.groups) return config.groups;
+  if (!config.group_by_area) return [];
+  return byArea(consumers).flatMap((g2) => g2.area ? [{ areas: [g2.area] }] : []);
+}
+function groupName(hass, group) {
+  const own = group.name == null ? "" : String(group.name).trim();
+  if (own) return own;
+  if (group.areas?.length) return group.areas.map((area) => hass.areas?.[area]?.name ?? area).join(", ");
+  const state = group.switch ? hass.states[group.switch] : void 0;
+  return state && deviceName(hass, state, true);
+}
+function grouped(consumers, groups, fixed2) {
+  const homeOf = (c5) => groups.find((g2) => g2.entities?.includes(c5.entity)) ?? groups.find((g2) => c5.area !== void 0 && g2.areas?.includes(c5.area));
+  const homes = consumers.map(homeOf);
+  const place = (group) => homes.includes(group) ? homes.indexOf(group) : consumers.length;
+  const ordered = fixed2 ? groups : [...groups].sort((a3, b3) => place(a3) - place(b3));
+  const members = (group) => consumers.filter((_2, i8) => homes[i8] === group);
+  return [...ordered.map((group) => ({ group, consumers: members(group) })), { consumers: members() }];
+}
 function totalPower(consumers) {
   return consumers.reduce((sum, consumer) => sum + (consumer.power ?? 0), 0);
 }
@@ -1089,6 +1111,17 @@ var Typing = class {
     this.send();
   }
 };
+function editorTools(index, count, texts, move, remove) {
+  return b2`<button class="editor-act" title=${texts.up} ?disabled=${index === 0} @click=${() => move(-1)}>
+            <ha-icon icon="mdi:arrow-up"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.down} ?disabled=${index === count - 1} @click=${() => move(1)}>
+            <ha-icon icon="mdi:arrow-down"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.remove} @click=${remove}>
+            <ha-icon icon="mdi:delete-outline"></ha-icon>
+        </button>`;
+}
 function itemRow(item, nested) {
   return b2`<div class="editor-item ${item.open ? "open" : ""}">
             <button class="editor-pick" aria-expanded=${item.open ? "true" : "false"} @click=${item.toggle}>
@@ -1396,7 +1429,6 @@ var en_default = {
     chart_consumers: "These consumers",
     chart_home: "Total",
     all: "All",
-    no_area: "No area",
     no_consumers: "No consumers found to show",
     choose_consumers: "Add the consumers in the card's settings",
     missing_one: "Sensor not found",
@@ -1452,11 +1484,30 @@ var en_default = {
     consumer_show: "Show",
     consumer_remove: "Remove",
     consumer_reset: "Back to defaults",
+    groups: "Groups",
+    groups_none: "No groups, so the consumers are in one list",
+    groups_helper: "A consumer is shown in the group it is chosen for, or else in the first one that has its area. The rest come last.",
+    groups_by_area: "A group for each area",
+    group_add: "Add group",
+    group_unnamed: "Group {number}",
+    group_consumers_one: "1 consumer",
+    group_consumers_other: "{count} consumers",
+    group_name: "Title",
+    group_areas: "Areas",
+    group_areas_helper: "The card's consumers in these areas",
+    group_entities: "Consumers",
+    group_entities_helper: "The card's consumers chosen one by one",
+    group_switch: "Switch",
+    group_switch_helper: "Shown beside the title. For example a switch or a helper that turns the whole group.",
+    move_up: "Move up",
+    move_down: "Move down",
     item_name: "Name",
     item_name_default: "Default {name}",
     item_name_helper: "Instead of the device's name",
     item_icon: "Icon",
     item_icon_helper: "Instead of the switch's or the sensor's icon",
+    item_icon_off: "Icon when off",
+    item_icon_off_helper: "Left empty, the icon is the same on and off",
     item_switch: "Switch",
     item_switch_helper: "What the row's toggle turns, when it isn't the device's own switch",
     item_toggle: "Toggle",
@@ -1504,7 +1555,6 @@ var en_default = {
     row_style: "Row graph",
     row_style_bar: "The last 24 hours and the draw now",
     row_style_blocks: "Hour blocks",
-    group_by_area: "Group by area",
     toggles: "Toggles",
     toggles_helper: "Each row's round icon turns the consumer's switch, when the card knows it",
     chart_max: "Line's top at least",
@@ -1550,7 +1600,6 @@ var fi_default = {
     chart_consumers: "N\xE4m\xE4 kuluttajat",
     chart_home: "Yhteens\xE4",
     all: "Kaikki",
-    no_area: "Ei aluetta",
     no_consumers: "N\xE4ytett\xE4vi\xE4 kuluttajia ei l\xF6ydy",
     choose_consumers: "Lis\xE4\xE4 kuluttajat kortin asetuksista",
     missing_one: "Anturia ei l\xF6ydy",
@@ -1606,11 +1655,30 @@ var fi_default = {
     consumer_show: "N\xE4yt\xE4",
     consumer_remove: "Poista",
     consumer_reset: "Palauta oletuksiin",
+    groups: "Ryhm\xE4t",
+    groups_none: "Ei ryhmi\xE4, joten kuluttajat ovat yhdess\xE4 listassa",
+    groups_helper: "Kuluttaja n\xE4kyy ryhm\xE4ss\xE4, johon se on valittu, tai muuten ensimm\xE4isess\xE4, jossa on sen alue. Loput ovat viimeisen\xE4.",
+    groups_by_area: "Ryhm\xE4 jokaiselle alueelle",
+    group_add: "Lis\xE4\xE4 ryhm\xE4",
+    group_unnamed: "Ryhm\xE4 {number}",
+    group_consumers_one: "1 kuluttaja",
+    group_consumers_other: "{count} kuluttajaa",
+    group_name: "Otsikko",
+    group_areas: "Alueet",
+    group_areas_helper: "Kortin kuluttajat n\xE4ilt\xE4 alueilta",
+    group_entities: "Kuluttajat",
+    group_entities_helper: "Kortin kuluttajat yksitellen valittuina",
+    group_switch: "Kytkin",
+    group_switch_helper: "N\xE4kyy otsikon vieress\xE4. Esimerkiksi kytkin tai apuri, joka ohjaa koko ryhm\xE4\xE4.",
+    move_up: "Siirr\xE4 yl\xF6s",
+    move_down: "Siirr\xE4 alas",
     item_name: "Nimi",
     item_name_default: "Oletus {name}",
     item_name_helper: "Laitteen nimen sijaan",
     item_icon: "Kuvake",
     item_icon_helper: "Kytkimen tai anturin kuvakkeen sijaan",
+    item_icon_off: "Kuvake pois p\xE4\xE4lt\xE4",
+    item_icon_off_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvake on sama p\xE4\xE4ll\xE4 ja pois p\xE4\xE4lt\xE4",
     item_switch: "Kytkin",
     item_switch_helper: "Mit\xE4 rivin kytkin ohjaa, jos se ei ole laitteen oma kytkin",
     item_toggle: "Kytkin n\xE4kyviss\xE4",
@@ -1658,7 +1726,6 @@ var fi_default = {
     row_style: "Rivin kuvaaja",
     row_style_bar: "Viimeinen vuorokausi ja teho nyt",
     row_style_blocks: "Tuntiruudut",
-    group_by_area: "Ryhmittele alueittain",
     toggles: "Kytkimet",
     toggles_helper: "Rivin py\xF6re\xE4 kuvake kytkee kuluttajan p\xE4\xE4lle ja pois, kun kortti tuntee sen kytkimen",
     chart_max: "K\xE4yr\xE4n yl\xE4raja v\xE4hint\xE4\xE4n",
@@ -1727,6 +1794,7 @@ var PARTS = ["chart", "rooms", "list", ...EXTRAS];
 var ITEM_SCHEMA = [
   { name: "name", selector: { text: {} } },
   { name: "icon", selector: { icon: {} } },
+  { name: "icon_off", selector: { icon: {} } },
   { name: "inside", selector: { entity: { filter: POWER } } },
   { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
   { name: "toggle", selector: { boolean: {} } },
@@ -1736,6 +1804,14 @@ var ITEM_SCHEMA = [
   { name: "running", selector: { entity: { filter: { domain: "binary_sensor" } } } },
   { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } }
 ];
+function groupSchema(consumers) {
+  return [
+    { name: "name", selector: { text: {} } },
+    { name: "areas", selector: { area: { multiple: true, entity: POWER } } },
+    { name: "entities", selector: { entity: { multiple: true, include_entities: consumers.map((c5) => c5.entity) } } },
+    { name: "switch", selector: { entity: { filter: { domain: ["switch", "light", "input_boolean"] } } } }
+  ];
+}
 function topSchema(config, text) {
   return [
     layoutField(LAYOUTS, text),
@@ -1762,7 +1838,6 @@ function restSchema(config, shown, text) {
       ...config.show === "top" ? [number("count", { min: 1, max: 50 })] : [],
       dropdown("sort", ["power", "fixed"], text),
       dropdown("row_style", ["bar", "blocks"], text),
-      { name: "group_by_area", selector: { boolean: {} } },
       { name: "toggles", selector: { boolean: {} } },
       number("chart_max", { min: 1, unit_of_measurement: "W" })
     ] : [],
@@ -1819,8 +1894,7 @@ function keptFrom(data, kept2) {
 }
 function formData(config, kept2 = {}) {
   const rest2 = { ...config };
-  delete rest2.entities;
-  delete rest2.exclude;
+  for (const key of ["entities", "exclude", "groups", "group_by_area"]) delete rest2[key];
   return {
     ...DEFAULTS,
     ...rest2,
@@ -1836,7 +1910,8 @@ function formData(config, kept2 = {}) {
 }
 function configFromForm(data, before) {
   const { shown, ...rest2 } = data;
-  const config = { ...rest2, icon: rest2.icon ?? "", entities: before.entities, exclude: before.exclude };
+  const { entities, exclude, groups, group_by_area } = before;
+  const config = { ...rest2, icon: rest2.icon ?? "", entities, exclude, groups, group_by_area };
   if (Array.isArray(shown) && config.layout !== "line") {
     const ticked = shown;
     config.chart = ticked.includes("chart");
@@ -1854,9 +1929,9 @@ function configFromForm(data, before) {
   if (config.show !== "top") delete config.count;
   if (config.default_tab === "consumers" || config.extras_position !== "tabs") delete config.default_tab;
   if (config.alert_types?.length === 3) delete config.alert_types;
-  for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
+  for (const key of ["toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
   const empty = (value) => value === void 0 || value === null || value === "" || Array.isArray(value) && value.length === 0;
-  for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max", "list_rows"]) {
+  for (const key of ["areas", "entities", "exclude", "groups", "group_by_area", "house_total", "extras", "chart_max", "list_rows"]) {
     if (empty(config[key])) delete config[key];
   }
   if (!config.title) delete config.title;
@@ -1868,6 +1943,10 @@ function tidyItem(item) {
     Object.entries(item).filter(([key, value]) => value !== void 0 && value !== null && value !== "" && defaults[key] !== value)
   );
   return Object.keys(kept2).length === 1 ? kept2.entity : kept2;
+}
+function tidyGroup(group) {
+  const empty = (value) => value == null || value === "" || Array.isArray(value) && value.length === 0;
+  return Object.fromEntries(Object.entries(group).filter(([, value]) => !empty(value)));
 }
 var PowerConsumersCardEditor = class extends i4 {
   constructor() {
@@ -1894,6 +1973,7 @@ var PowerConsumersCardEditor = class extends i4 {
             ></ha-form>`;
     return b2`${form(topSchema(this.config, text))} ${this.consumers()}
             <p class="editor-helper">${this.text("editor.consumers_helper")}</p>
+            ${this.config.layout !== "line" && this.config.show !== "none" ? this.groups() : A}
             ${form(restSchema(this.config, shownParts(this.config), text))}`;
   }
   get items() {
@@ -1988,6 +2068,76 @@ var PowerConsumersCardEditor = class extends i4 {
     else entries.push(tidy);
     this.commit({ ...this.config, entities: entries }, typedOnly(item, before, ["name", "chart_max"]));
   }
+  /** The groups, each a row that opens its settings under it, and while there are none a button for one of each area. */
+  groups() {
+    const hass = this.hass;
+    const consumers = this.found();
+    const groups = groupsOf(this.config, consumers);
+    const parts = grouped(consumers, groups, true);
+    const row = (group, index) => {
+      const count = parts[index].consumers.length;
+      const name = groupName(hass, group);
+      const move = (by) => {
+        const moved = groups.filter((_2, i8) => i8 !== index);
+        moved.splice(index + by, 0, group);
+        if (this.openGroup === index) this.openGroup = index + by;
+        else if (this.openGroup === index + by) this.openGroup = index;
+        this.setGroups(moved);
+      };
+      const remove = () => {
+        if (this.openGroup !== void 0 && this.openGroup >= index) {
+          this.openGroup = this.openGroup === index ? void 0 : this.openGroup - 1;
+        }
+        this.setGroups(groups.filter((_2, i8) => i8 !== index));
+      };
+      return {
+        icon: group.switch ? "mdi:toggle-switch-outline" : "mdi:format-list-group",
+        title: name ?? this.format("editor.group_unnamed", { number: String(index + 1) }),
+        sub: this.format(`editor.group_consumers_${count === 1 ? "one" : "other"}`, { count: String(count) }),
+        open: this.openGroup === index,
+        toggle: () => this.openGroup = this.openGroup === index ? void 0 : index,
+        tools: editorTools(
+          index,
+          groups.length,
+          { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.consumer_remove") },
+          move,
+          remove
+        ),
+        form: () => b2`<ha-form
+                        .hass=${hass}
+                        .data=${group}
+                        .schema=${groupSchema(consumers)}
+                        .computeLabel=${(entry) => this.text(`editor.group_${entry.name}`)}
+                        .computeHelper=${(entry) => entry.name === "name" && !group.name && name ? this.format("editor.item_name_default", { name }) : helperOf((key) => this.text(key), `group_${entry.name}`)}
+                        @value-changed=${(event) => this.setGroups(
+          groups.map((g2, i8) => i8 === index ? tidyGroup(event.detail.value) : g2),
+          typedOnly(event.detail.value, group, ["name"])
+        )}
+                    ></ha-form>`
+      };
+    };
+    const areas = groups.length ? [] : byArea(consumers).filter((g2) => g2.area);
+    const each = areas.length > 1 ? b2`<button class="reset" @click=${() => this.setGroups(areas.map((g2) => ({ areas: [g2.area] })))}>
+                      <ha-icon icon="mdi:floor-plan"></ha-icon>${this.text("editor.groups_by_area")}
+                  </button>` : A;
+    return b2`${editorList(
+      groups.map(row),
+      { heading: this.text("editor.groups"), none: this.text("editor.groups_none"), add: this.text("editor.group_add") },
+      () => {
+        this.openGroup = groups.length;
+        this.setGroups([...groups, {}]);
+      },
+      { after: each }
+    )}
+            <p class="editor-helper">${this.text("editor.groups_helper")}</p>`;
+  }
+  /** The consumers the card shows, as the groups pick from them. */
+  found(config = this.config) {
+    return consumersOf(this.hass, config, (state, shared) => deviceName(this.hass, state, shared));
+  }
+  setGroups(groups, typed = false) {
+    this.commit({ ...this.config, groups }, typed);
+  }
   hide(entity, hide) {
     const exclude = (this.config.exclude ?? []).filter((e6) => e6 !== entity);
     if (this.open === entity) this.open = void 0;
@@ -2014,7 +2164,9 @@ var PowerConsumersCardEditor = class extends i4 {
   }
   commit(config, typed = false) {
     const tidy = { ...config };
-    for (const key of ["entities", "exclude"]) if (!tidy[key]?.length) delete tidy[key];
+    if (tidy.group_by_area) tidy.groups ?? (tidy.groups = groupsOf(tidy, this.found(tidy)));
+    delete tidy.group_by_area;
+    for (const key of ["entities", "exclude", "groups"]) if (!tidy[key]?.length) delete tidy[key];
     this.config = tidy;
     this.typing.changed(typed);
   }
@@ -2069,6 +2221,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], PowerConsumersCardEditor.prototype, "open", 2);
+__decorateClass([
+  r5()
+], PowerConsumersCardEditor.prototype, "openGroup", 2);
 __decorateClass([
   r5()
 ], PowerConsumersCardEditor.prototype, "adding", 2);
@@ -2337,6 +2492,86 @@ var lookPills = /* @__PURE__ */ (() => i`
         }
     }
 `)();
+var lookSwitch = /* @__PURE__ */ (() => i`
+    .look-switch {
+        position: relative;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--secondary-text-color) 30%, transparent);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .look-switch::before {
+        content: "";
+        position: absolute;
+        top: 3px;
+        inset-inline-start: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--secondary-text-color);
+        transition:
+            inset-inline-start 0.2s ease,
+            background-color 0.2s ease;
+    }
+
+    /* A finger's worth of room around it, which takes none in the layout. */
+    .look-switch::after {
+        content: "";
+        position: absolute;
+        inset: -10px -6px;
+    }
+
+    .look-switch.on {
+        background: color-mix(in srgb, var(--success-color, #43a047) 35%, transparent);
+    }
+
+    .look-switch.on::before {
+        inset-inline-start: 19px;
+        background: var(--success-color, #43a047);
+    }
+
+    .look-switch:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    .look-switch:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+        .look-switch:not(:disabled):hover::before {
+            background: var(--primary-text-color);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .look-switch,
+        .look-switch::before {
+            transition: none;
+        }
+    }
+`)();
+function slideSwitch(on, name, turn) {
+  return b2`<button
+        type="button"
+        role="switch"
+        class="look-switch ${on ? "on" : ""}"
+        aria-checked=${on ? "true" : "false"}
+        aria-label=${name}
+        title=${name}
+        ?disabled=${on === void 0}
+        @click=${turn}
+    ></button>`;
+}
 var lookLine = /* @__PURE__ */ (() => i`
     .look-line {
         display: flex;
@@ -3016,7 +3251,7 @@ var PowerConsumersCard = class extends i4 {
     this.consumers = [];
     /** The sensors named in the configuration that aren't there. */
     this.missing = [];
-    /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
+    /** Whether a row names its area: not when the rows are filtered to one or all in the same. */
     this.showAreas = false;
     this.watched = [];
     /** Set while a touch on a row's graph shows its popup, so the touch doesn't also act as a tap on the row. */
@@ -3102,7 +3337,7 @@ var PowerConsumersCard = class extends i4 {
     const fail = (key, values = {}) => {
       throw new Error(this.format(translate(browserLanguage(), `common.${key}`), values));
     };
-    if (!config || config.areas !== void 0 && !Array.isArray(config.areas) || config.entities !== void 0 && !Array.isArray(config.entities) || config.exclude !== void 0 && !Array.isArray(config.exclude) || config.extras !== void 0 && !Array.isArray(config.extras)) {
+    if (!config || config.areas !== void 0 && !Array.isArray(config.areas) || config.entities !== void 0 && !Array.isArray(config.entities) || config.exclude !== void 0 && !Array.isArray(config.exclude) || config.extras !== void 0 && !Array.isArray(config.extras) || config.groups !== void 0 && !validGroups(config.groups)) {
       fail("invalid_configuration");
     }
     const removed = removedOptions(config);
@@ -3178,13 +3413,14 @@ var PowerConsumersCard = class extends i4 {
     const extra = [
       ...this.missing,
       this.house,
-      ...each.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})])
+      ...each.flatMap((c5) => [c5.switch, c5.running, ...Object.values(c5.washdata ?? {})]),
+      ...groupsOf(this.config, this.consumers).map((g2) => g2.switch)
     ].filter(Boolean);
     this.watched = [...each.map((c5) => c5.entity), ...extra];
     const ids = [...each.map((c5) => c5.entity), this.house].filter(Boolean).join(",");
     if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
     if (this.room && !this.consumers.some((c5) => c5.area === this.room)) this.room = void 0;
-    this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
+    this.showAreas = !this.room && new Set(this.consumers.map((c5) => c5.area)).size > 1;
     if (this.inner) this.inner.hass = this.hass;
   }
   /** The recorder's hourly means of every consumer and the home's total for the last days, in watts. */
@@ -3795,18 +4031,39 @@ var PowerConsumersCard = class extends i4 {
     const ordered = sorted(consumers, config);
     const { shown, rest: rest2 } = split(ordered, config);
     const scale = Math.max(100, ...everyone(ordered).map((c5) => c5.power ?? 0));
-    const withNested = (c5) => b2`${this.row(c5, scale, now)}${c5.children?.length ? this.nested(c5, scale, now) : A}`;
-    const grouped = config.group_by_area && !this.room;
-    const areaTotals = new Map(byArea(ordered).map((g2) => [g2.area, totalPower(g2.consumers)]));
-    const rows = (list, inFold = false) => grouped ? byArea(list).map(
-      (g2) => b2`<div class="panel ${inFold ? "plain" : ""}">
+    const rowsOf2 = (list, areas = this.showAreas) => c4(
+      list,
+      (c5) => c5.entity,
+      (c5) => b2`${this.row(c5, scale, now, areas)}${c5.children?.length ? this.nested(c5, scale, now, areas) : A}`
+    );
+    const groups = this.room ? [] : groupsOf(config, this.consumers);
+    const parts = (list) => grouped(list, groups, config.sort === "fixed");
+    const totals = new Map(
+      parts(ordered).map((g2) => [g2.group, g2.consumers.length === ordered.length ? void 0 : totalPower(g2.consumers)])
+    );
+    const rows = (list, inFold = false) => groups.length ? (
+      // By key, as a group that changes places must take its own switch along, focus and all.
+      c4(
+        parts(list),
+        ({ group }) => group ? groups.indexOf(group) : -1,
+        ({ group, consumers: consumers2 }) => {
+          const turns = !inFold && group?.switch && this.hass.states[group.switch] ? group.switch : void 0;
+          if (!consumers2.length && !turns) return A;
+          const name = group ? groupName(this.hass, group) : this.text("extras.others");
+          if (!name) return b2`<div class="loose">${rowsOf2(consumers2)}</div>`;
+          const total = inFold ? void 0 : totals.get(group);
+          const ownArea = group?.areas?.length === 1 && !group.entities?.length && !group.name;
+          return b2`<div class="panel ${inFold ? "plain" : ""}">
                               <div class="panel-name">
-                                  <span>${g2.name ?? this.text("common.no_area")}</span
-                                  >${inFold ? A : b2`<span class="panel-value">${this.power(areaTotals.get(g2.area) ?? 0)}</span>`}
+                                  <span class="panel-title" title=${name}>${name}</span>
+                                  ${total === void 0 ? A : b2`<span class="panel-value">${this.power(total)}</span>`}
+                                  ${turns ? this.groupSwitch(turns, name) : A}
                               </div>
-                              ${c4(g2.consumers, (c5) => c5.entity, withNested)}
-                          </div>`
-    ) : c4(list, (c5) => c5.entity, withNested);
+                              ${rowsOf2(consumers2, this.showAreas && !ownArea)}
+                          </div>`;
+        }
+      )
+    ) : rowsOf2(list);
     if (!rest2.length) return b2`<div class="rows">${rows(shown)}</div>`;
     const fold = config.show === "fold";
     const label = fold ? this.format(this.text("common.idle_count"), { count: rest2.length }) : this.text(this.open ? "common.show_less" : "common.show_all").replace("{count}", String(ordered.length));
@@ -3823,8 +4080,14 @@ var PowerConsumersCard = class extends i4 {
                 </div>
             </div>`;
   }
+  /** The switch beside a group's title. */
+  groupSwitch(entity, name) {
+    const state = this.hass.states[entity]?.state;
+    const on = state === void 0 || state === "unavailable" || state === "unknown" ? void 0 : state === "on";
+    return slideSwitch(on, this.format(this.text("common.toggle"), { name }), () => this.toggle(entity));
+  }
   /** The consumers measured inside another, under it one row each, and a row for what it draws besides them. */
-  nested(outer, scale, now) {
+  nested(outer, scale, now, areas) {
     const inner = sorted(outer.children, this.config);
     const dayOf = (c5) => lastDay(this.hours.get(c5.entity) ?? /* @__PURE__ */ new Map(), now, c5.power);
     const others = {
@@ -3842,12 +4105,12 @@ var PowerConsumersCard = class extends i4 {
             ${c4(
       inner,
       (c5) => c5.entity,
-      (c5) => this.row(c5, scale, now)
+      (c5) => this.row(c5, scale, now, areas)
     )}
-            ${this.row(others, scale, now, rest(dayOf(outer), inner.map(dayOf)))}
+            ${this.row(others, scale, now, areas, rest(dayOf(outer), inner.map(dayOf)))}
         </div>`;
   }
-  row(consumer, scale, now, ownDay) {
+  row(consumer, scale, now, areas, ownDay) {
     const config = this.config;
     const power = consumer.power;
     const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
@@ -3858,6 +4121,7 @@ var PowerConsumersCard = class extends i4 {
     const switchKnown = Boolean(switchState && switchState.state !== "unavailable");
     const toggleable = consumer.toggle && switchKnown;
     const on = switchKnown ? switchState.state === "on" : power !== null && power >= idleBelow(config);
+    const off = switchKnown ? switchState.state === "off" : power !== null && !on;
     const iconState = switchState ?? this.hass.states[consumer.entity];
     const graphTip = (cells, max) => (event) => {
       if (event.pointerType === "touch" && event.type === "pointerdown") this.graphTouched = true;
@@ -3871,7 +4135,11 @@ var PowerConsumersCard = class extends i4 {
                       @pointerleave=${this.hideTip}
                       >${day.map((v3) => b2`<i style="background: ${this.heat(v3)}"></i>`)}</span
                   >` : b2`${this.spark(day, softMax, graphTip(false, softMax))}<span class="bar"><i style="width: ${width}%"></i></span>`;
-    const icon = b2`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
+    const icon = b2`<ha-state-icon
+            .hass=${this.hass}
+            .stateObj=${iconState}
+            .icon=${off && consumer.iconOff || consumer.icon}
+        ></ha-state-icon>`;
     const button = config.toggles ? b2`<button
                   class="icon power-button ${on ? "on" : "off"} ${toggleable ? "" : "fixed"}"
                   ?disabled=${!toggleable}
@@ -3883,7 +4151,7 @@ var PowerConsumersCard = class extends i4 {
                   ${icon}
               </button>` : b2`<span class="icon">${icon}</span>`;
     const main = b2`<span class="name" title=${consumer.name}>
-                <span class="name-text">${consumer.name}</span>${consumer.areaName && this.showAreas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
+                <span class="name-text">${consumer.name}</span>${consumer.areaName && areas ? b2`<small>${consumer.areaName}</small>` : A}${power === null ? b2`<span class="badge err">${this.text("common.unavailable")}</span>` : A}
             </span>
             <span class="power">${power === null ? "\u2013" : this.powerHtml(power)}</span>
             <span class="graph ${config.row_style === "blocks" ? "" : "stacked"}">${graph}</span>
@@ -4148,6 +4416,7 @@ var PowerConsumersCard = class extends i4 {
       lookPlot,
       lookTip,
       lookLine,
+      lookSwitch,
       lookDialog,
       lookMessage,
       fadeStyles,
@@ -4471,12 +4740,24 @@ var PowerConsumersCard = class extends i4 {
                 }
                 .panel-name {
                     display: flex;
-                    justify-content: space-between;
-                    gap: 8px;
+                    align-items: center;
+                    gap: 10px;
                     padding-bottom: 6px;
                     font-size: 14px;
                     line-height: 20px;
                     font-weight: 600;
+                }
+                .panel-title {
+                    flex: 1;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                /* The consumers of a group with nothing to be named by, which has no panel. */
+                .loose:not(:first-child),
+                .loose + .panel {
+                    margin-top: 10px;
                 }
                 .panel-value {
                     font-weight: 400;
@@ -5107,6 +5388,10 @@ __decorateClass([
 __decorateClass([
   r5()
 ], PowerConsumersCard.prototype, "fetched", 2);
+function validGroups(groups) {
+  const list = (value) => value == null || Array.isArray(value);
+  return Array.isArray(groups) && groups.every((g2) => g2 !== null && typeof g2 === "object" && list(g2.areas) && list(g2.entities));
+}
 function minRows(config) {
   if (config.layout === "line") return 1;
   const tabs = config.extras_position === "tabs" && (config.extras?.length ?? 0) > 0;

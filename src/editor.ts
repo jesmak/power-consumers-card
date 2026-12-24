@@ -1,7 +1,7 @@
 /**
  * The card's visual editor, in the order the card is read: its layout, title and icon, where its consumers come from (the
- * areas, every consumer the card finds, each opening its own settings, hidden or shown, and the home's total), then the
- * parts it shows with each part's settings, and the list's greatest height. A setting the chosen layout or a hidden part
+ * areas, every consumer the card finds, each opening its own settings, hidden or shown, the groups they are shown in, and
+ * the home's total), then the parts it shows with each part's settings, and the list's greatest height. A setting the chosen layout or a hidden part
  * has no use for is hidden. The card's rows where there is no layout tab, and its height in pixels, are set in YAML only.
  */
 import { LitElement, css, html, nothing } from "lit";
@@ -9,12 +9,14 @@ import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
 import { DEFAULT_ICON, DEFAULT_IDLE_BELOW, DEFAULT_TOP_COUNT, iconOf } from "./const";
-import { consumersOf, deviceName, everyone } from "./consumers";
+import { byArea, consumersOf, deviceName, everyone, grouped, groupName, groupsOf } from "./consumers";
+import type { Consumer } from "./consumers";
 import {
     dropdown,
     editorHelperStyle,
     editorList,
     editorListStyle,
+    editorTools,
     helperOf,
     layoutField,
     listRowsField,
@@ -28,7 +30,7 @@ import type { HomeAssistant } from "./hass";
 import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
 import { EXTRAS } from "./types";
-import type { ItemConfig, PowerConsumersCardConfig } from "./types";
+import type { GroupConfig, ItemConfig, PowerConsumersCardConfig } from "./types";
 
 interface SchemaEntry {
     name: string;
@@ -44,6 +46,7 @@ const PARTS = ["chart", "rooms", "list", ...EXTRAS];
 const ITEM_SCHEMA = [
     { name: "name", selector: { text: {} } },
     { name: "icon", selector: { icon: {} } },
+    { name: "icon_off", selector: { icon: {} } },
     { name: "inside", selector: { entity: { filter: POWER } } },
     { name: "chart_max", selector: { number: { min: 1, mode: "box", unit_of_measurement: "W" } } },
     { name: "toggle", selector: { boolean: {} } },
@@ -53,6 +56,16 @@ const ITEM_SCHEMA = [
     { name: "running", selector: { entity: { filter: { domain: "binary_sensor" } } } },
     { name: "washdata", selector: { device: { filter: { integration: "ha_washdata" } } } },
 ];
+
+/** A group's settings, its consumers picked from those the card has. */
+function groupSchema(consumers: Consumer[]): unknown[] {
+    return [
+        { name: "name", selector: { text: {} } },
+        { name: "areas", selector: { area: { multiple: true, entity: POWER } } },
+        { name: "entities", selector: { entity: { multiple: true, include_entities: consumers.map((c) => c.entity) } } },
+        { name: "switch", selector: { entity: { filter: { domain: ["switch", "light", "input_boolean"] } } } },
+    ];
+}
 
 /** The layout, the title, the icon, whose colour is offered only while there is an icon, and the areas. */
 export function topSchema(config: PowerConsumersCardConfig, text: Text): unknown[] {
@@ -84,7 +97,6 @@ function restSchema(config: PowerConsumersCardConfig, shown: string[], text: Tex
                   ...(config.show === "top" ? [number("count", { min: 1, max: 50 })] : []),
                   dropdown("sort", ["power", "fixed"], text),
                   dropdown("row_style", ["bar", "blocks"], text),
-                  { name: "group_by_area", selector: { boolean: {} } },
                   { name: "toggles", selector: { boolean: {} } },
                   number("chart_max", { min: 1, unit_of_measurement: "W" }),
               ]
@@ -161,9 +173,8 @@ export function keptFrom(data: Record<string, unknown>, kept: Kept): Kept {
 /** The configuration as the forms' data, with the defaults in force shown and the parts as ticks. */
 export function formData(config: PowerConsumersCardConfig, kept: Kept = {}): Record<string, unknown> {
     const rest: Partial<PowerConsumersCardConfig> = { ...config };
-    // The consumers are edited in their own list.
-    delete rest.entities;
-    delete rest.exclude;
+    // The consumers and their groups are edited in lists of their own.
+    for (const key of ["entities", "exclude", "groups", "group_by_area"] as const) delete rest[key];
     return {
         ...DEFAULTS,
         ...rest,
@@ -185,7 +196,8 @@ export function formData(config: PowerConsumersCardConfig, kept: Kept = {}): Rec
 export function configFromForm(data: Record<string, unknown>, before: PowerConsumersCardConfig): PowerConsumersCardConfig {
     const { shown, ...rest } = data;
     // The form shows the default icon, so an icon that is gone was cleared, which is no icon.
-    const config: Record<string, unknown> = { ...rest, icon: rest.icon ?? "", entities: before.entities, exclude: before.exclude };
+    const { entities, exclude, groups, group_by_area } = before;
+    const config: Record<string, unknown> = { ...rest, icon: rest.icon ?? "", entities, exclude, groups, group_by_area };
     if (Array.isArray(shown) && config.layout !== "line") {
         const ticked = shown as string[];
         config.chart = ticked.includes("chart");
@@ -204,9 +216,9 @@ export function configFromForm(data: Record<string, unknown>, before: PowerConsu
     if (config.default_tab === "consumers" || config.extras_position !== "tabs") delete config.default_tab;
     // All three kinds are the default, so a full list is left out.
     if ((config.alert_types as unknown[] | undefined)?.length === 3) delete config.alert_types;
-    for (const key of ["group_by_area", "toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
+    for (const key of ["toggles", "chart", "baseline_always_on"]) if (config[key] === false) delete config[key];
     const empty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
-    for (const key of ["areas", "entities", "exclude", "house_total", "extras", "chart_max", "list_rows"]) {
+    for (const key of ["areas", "entities", "exclude", "groups", "group_by_area", "house_total", "extras", "chart_max", "list_rows"]) {
         if (empty(config[key])) delete config[key];
     }
     // A cleared title is unset, which brings the default back. A space is kept, as it is the way to have none.
@@ -223,12 +235,20 @@ export function tidyItem(item: ItemConfig): string | ItemConfig {
     return Object.keys(kept).length === 1 ? kept.entity : kept;
 }
 
+/** A group with its empty fields left out. */
+export function tidyGroup(group: GroupConfig): GroupConfig {
+    const empty = (value: unknown) => value == null || value === "" || (Array.isArray(value) && value.length === 0);
+    return Object.fromEntries(Object.entries(group).filter(([, value]) => !empty(value)));
+}
+
 @customElement("power-consumers-card-editor")
 export class PowerConsumersCardEditor extends LitElement {
     @property({ attribute: false }) public hass?: HomeAssistant;
     @state() private config: PowerConsumersCardConfig = { type: "custom:power-consumers-card" };
     /** The consumer whose settings are open in the list, one at a time. */
     @state() private open?: string;
+    /** The group whose settings are open, by its place. */
+    @state() private openGroup?: number;
     /** Whether the picker of a consumer to add is shown. */
     @state() private adding = false;
     private typing = new Typing(this, () => this.send());
@@ -253,6 +273,7 @@ export class PowerConsumersCardEditor extends LitElement {
             ></ha-form>`;
         return html`${form(topSchema(this.config, text))} ${this.consumers()}
             <p class="editor-helper">${this.text("editor.consumers_helper")}</p>
+            ${this.config.layout !== "line" && this.config.show !== "none" ? this.groups() : nothing}
             ${form(restSchema(this.config, shownParts(this.config), text))}`;
     }
 
@@ -372,6 +393,87 @@ export class PowerConsumersCardEditor extends LitElement {
         this.commit({ ...this.config, entities: entries }, typedOnly(item, before, ["name", "chart_max"]));
     }
 
+    /** The groups, each a row that opens its settings under it, and while there are none a button for one of each area. */
+    private groups(): TemplateResult {
+        const hass = this.hass!;
+        const consumers = this.found();
+        const groups = groupsOf(this.config, consumers);
+        const parts = grouped(consumers, groups, true);
+        const row = (group: GroupConfig, index: number): ItemRow => {
+            const count = parts[index]!.consumers.length;
+            const name = groupName(hass, group);
+            const move = (by: number) => {
+                const moved = groups.filter((_, i) => i !== index);
+                moved.splice(index + by, 0, group);
+                if (this.openGroup === index) this.openGroup = index + by;
+                else if (this.openGroup === index + by) this.openGroup = index;
+                this.setGroups(moved);
+            };
+            const remove = () => {
+                if (this.openGroup !== undefined && this.openGroup >= index) {
+                    this.openGroup = this.openGroup === index ? undefined : this.openGroup - 1;
+                }
+                this.setGroups(groups.filter((_, i) => i !== index));
+            };
+            return {
+                icon: group.switch ? "mdi:toggle-switch-outline" : "mdi:format-list-group",
+                title: name ?? this.format("editor.group_unnamed", { number: String(index + 1) }),
+                sub: this.format(`editor.group_consumers_${count === 1 ? "one" : "other"}`, { count: String(count) }),
+                open: this.openGroup === index,
+                toggle: () => (this.openGroup = this.openGroup === index ? undefined : index),
+                tools: editorTools(
+                    index,
+                    groups.length,
+                    { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.consumer_remove") },
+                    move,
+                    remove,
+                ),
+                form: () =>
+                    html`<ha-form
+                        .hass=${hass}
+                        .data=${group}
+                        .schema=${groupSchema(consumers)}
+                        .computeLabel=${(entry: SchemaEntry) => this.text(`editor.group_${entry.name}`)}
+                        .computeHelper=${(entry: SchemaEntry) =>
+                            entry.name === "name" && !group.name && name
+                                ? this.format("editor.item_name_default", { name })
+                                : helperOf((key) => this.text(key), `group_${entry.name}`)}
+                        @value-changed=${(event: CustomEvent<{ value: GroupConfig }>) =>
+                            this.setGroups(
+                                groups.map((g, i) => (i === index ? tidyGroup(event.detail.value) : g)),
+                                typedOnly(event.detail.value, group, ["name"]),
+                            )}
+                    ></ha-form>`,
+            };
+        };
+        const areas = groups.length ? [] : byArea(consumers).filter((g) => g.area);
+        const each =
+            areas.length > 1
+                ? html`<button class="reset" @click=${() => this.setGroups(areas.map((g) => ({ areas: [g.area!] })))}>
+                      <ha-icon icon="mdi:floor-plan"></ha-icon>${this.text("editor.groups_by_area")}
+                  </button>`
+                : nothing;
+        return html`${editorList(
+                groups.map(row),
+                { heading: this.text("editor.groups"), none: this.text("editor.groups_none"), add: this.text("editor.group_add") },
+                () => {
+                    this.openGroup = groups.length;
+                    this.setGroups([...groups, {}]);
+                },
+                { after: each },
+            )}
+            <p class="editor-helper">${this.text("editor.groups_helper")}</p>`;
+    }
+
+    /** The consumers the card shows, as the groups pick from them. */
+    private found(config = this.config): Consumer[] {
+        return consumersOf(this.hass!, config, (state, shared) => deviceName(this.hass!, state, shared));
+    }
+
+    private setGroups(groups: GroupConfig[], typed = false): void {
+        this.commit({ ...this.config, groups }, typed);
+    }
+
     private hide(entity: string, hide: boolean): void {
         const exclude = (this.config.exclude ?? []).filter((e) => e !== entity);
         if (this.open === entity) this.open = undefined;
@@ -402,7 +504,10 @@ export class PowerConsumersCardEditor extends LitElement {
 
     private commit(config: PowerConsumersCardConfig, typed = false): void {
         const tidy = { ...config };
-        for (const key of ["entities", "exclude"] as const) if (!tidy[key]?.length) delete tidy[key];
+        // The option from before the groups becomes them at the first change.
+        if (tidy.group_by_area) tidy.groups ??= groupsOf(tidy, this.found(tidy));
+        delete tidy.group_by_area;
+        for (const key of ["entities", "exclude", "groups"] as const) if (!tidy[key]?.length) delete tidy[key];
         this.config = tidy;
         this.typing.changed(typed);
     }

@@ -19,6 +19,9 @@ import {
     consumersOf,
     deviceName,
     everyone,
+    grouped,
+    groupName,
+    groupsOf,
     hasDay,
     hourlyOf,
     hourStart,
@@ -62,11 +65,13 @@ import {
     lookPills,
     lookPlot,
     lookScroll,
+    lookSwitch,
     lookTip,
     markBar,
     nothingToShow,
     placeDialog,
     problem,
+    slideSwitch,
 } from "./look";
 import { SideScroll, sideScrollStyles } from "./side-scroll";
 import { EXTRAS } from "./types";
@@ -308,7 +313,7 @@ export class PowerConsumersCard extends LitElement {
     private missing: string[] = [];
     /** The home's total power, when its sensor is there. */
     private house?: string;
-    /** Whether a row names its area: not when the rows are grouped by area, filtered to one or all in the same. */
+    /** Whether a row names its area: not when the rows are filtered to one or all in the same. */
     private showAreas = false;
     private slideTimer?: number;
     private watched: string[] = [];
@@ -349,7 +354,8 @@ export class PowerConsumersCard extends LitElement {
             (config.areas !== undefined && !Array.isArray(config.areas)) ||
             (config.entities !== undefined && !Array.isArray(config.entities)) ||
             (config.exclude !== undefined && !Array.isArray(config.exclude)) ||
-            (config.extras !== undefined && !Array.isArray(config.extras))
+            (config.extras !== undefined && !Array.isArray(config.extras)) ||
+            (config.groups !== undefined && !validGroups(config.groups))
         ) {
             fail("invalid_configuration");
         }
@@ -440,12 +446,13 @@ export class PowerConsumersCard extends LitElement {
             ...this.missing,
             this.house,
             ...each.flatMap((c) => [c.switch, c.running, ...Object.values(c.washdata ?? {})]),
+            ...groupsOf(this.config, this.consumers).map((g) => g.switch),
         ].filter(Boolean) as string[];
         this.watched = [...each.map((c) => c.entity), ...extra];
         const ids = [...each.map((c) => c.entity), this.house].filter(Boolean).join(",");
         if (ids !== this.fetchedFor && !this.fetching) void this.fetchHours(ids);
         if (this.room && !this.consumers.some((c) => c.area === this.room)) this.room = undefined;
-        this.showAreas = !this.config.group_by_area && !this.room && new Set(this.consumers.map((c) => c.area)).size > 1;
+        this.showAreas = !this.room && new Set(this.consumers.map((c) => c.area)).size > 1;
         if (this.inner) this.inner.hass = this.hass;
     }
 
@@ -1203,24 +1210,46 @@ export class PowerConsumersCard extends LitElement {
         const ordered = sorted(consumers, config);
         const { shown, rest } = split(ordered, config);
         const scale = Math.max(100, ...everyone(ordered).map((c) => c.power ?? 0));
-        const withNested = (c: Consumer) => html`${this.row(c, scale, now)}${c.children?.length ? this.nested(c, scale, now) : nothing}`;
-        const grouped = config.group_by_area && !this.room;
-        // An area's panel shows the whole area's draw, as its tile does, its idle consumers folded away included. In the
-        // fold it shows none, as it would read as the sum of the idle rows under it, and the fold's line has theirs.
-        const areaTotals = new Map(byArea(ordered).map((g) => [g.area, totalPower(g.consumers)]));
+        const rowsOf = (list: Consumer[], areas = this.showAreas) =>
+            repeat(
+                list,
+                (c) => c.entity,
+                (c) => html`${this.row(c, scale, now, areas)}${c.children?.length ? this.nested(c, scale, now, areas) : nothing}`,
+            );
+        const groups = this.room ? [] : groupsOf(config, this.consumers);
+        const parts = (list: Consumer[]) => grouped(list, groups, config.sort === "fixed");
+        // A group's panel shows the whole group's draw, its idle consumers folded away included. In the fold it shows none,
+        // as it would read as the sum of the idle rows under it, and the fold's line has theirs. A group of every consumer
+        // shows none either, as the header has it.
+        const totals = new Map(
+            parts(ordered).map((g) => [g.group, g.consumers.length === ordered.length ? undefined : totalPower(g.consumers)]),
+        );
         const rows = (list: Consumer[], inFold = false) =>
-            grouped
-                ? byArea(list).map(
-                      (g) =>
-                          html`<div class="panel ${inFold ? "plain" : ""}">
+            groups.length
+                ? // By key, as a group that changes places must take its own switch along, focus and all.
+                  repeat(
+                      parts(list),
+                      ({ group }) => (group ? groups.indexOf(group) : -1),
+                      ({ group, consumers }) => {
+                          // A switch Home Assistant doesn't have is told of with the other missing entities.
+                          const turns = !inFold && group?.switch && this.hass!.states[group.switch] ? group.switch : undefined;
+                          if (!consumers.length && !turns) return nothing;
+                          const name = group ? groupName(this.hass!, group) : this.text("extras.others");
+                          if (!name) return html`<div class="loose">${rowsOf(consumers)}</div>`;
+                          const total = inFold ? undefined : totals.get(group);
+                          // The rows of an area's own group don't repeat its name.
+                          const ownArea = group?.areas?.length === 1 && !group.entities?.length && !group.name;
+                          return html`<div class="panel ${inFold ? "plain" : ""}">
                               <div class="panel-name">
-                                  <span>${g.name ?? this.text("common.no_area")}</span
-                                  >${inFold ? nothing : html`<span class="panel-value">${this.power(areaTotals.get(g.area) ?? 0)}</span>`}
+                                  <span class="panel-title" title=${name}>${name}</span>
+                                  ${total === undefined ? nothing : html`<span class="panel-value">${this.power(total)}</span>`}
+                                  ${turns ? this.groupSwitch(turns, name) : nothing}
                               </div>
-                              ${repeat(g.consumers, (c) => c.entity, withNested)}
-                          </div>`,
+                              ${rowsOf(consumers, this.showAreas && !ownArea)}
+                          </div>`;
+                      },
                   )
-                : repeat(list, (c) => c.entity, withNested);
+                : rowsOf(list);
         if (!rest.length) return html`<div class="rows">${rows(shown)}</div>`;
         const fold = config.show === "fold";
         const label = fold
@@ -1240,6 +1269,13 @@ export class PowerConsumersCard extends LitElement {
             </div>`;
     }
 
+    /** The switch beside a group's title. */
+    private groupSwitch(entity: string, name: string): TemplateResult {
+        const state = this.hass!.states[entity]?.state;
+        const on = state === undefined || state === "unavailable" || state === "unknown" ? undefined : state === "on";
+        return slideSwitch(on, this.format(this.text("common.toggle"), { name }), () => this.toggle(entity));
+    }
+
     private readonly toggleRest = (): void => {
         this.open = !this.open;
         this.sliding = true;
@@ -1256,7 +1292,7 @@ export class PowerConsumersCard extends LitElement {
     };
 
     /** The consumers measured inside another, under it one row each, and a row for what it draws besides them. */
-    private nested(outer: Consumer, scale: number, now: number): TemplateResult {
+    private nested(outer: Consumer, scale: number, now: number, areas: boolean): TemplateResult {
         const inner = sorted(outer.children!, this.config!);
         const dayOf = (c: Consumer) => lastDay(this.hours.get(c.entity) ?? new Map(), now, c.power);
         const others: Consumer = {
@@ -1274,13 +1310,13 @@ export class PowerConsumersCard extends LitElement {
             ${repeat(
                 inner,
                 (c) => c.entity,
-                (c) => this.row(c, scale, now),
+                (c) => this.row(c, scale, now, areas),
             )}
-            ${this.row(others, scale, now, rest(dayOf(outer), inner.map(dayOf)))}
+            ${this.row(others, scale, now, areas, rest(dayOf(outer), inner.map(dayOf)))}
         </div>`;
     }
 
-    private row(consumer: Consumer, scale: number, now: number, ownDay?: number[]): TemplateResult {
+    private row(consumer: Consumer, scale: number, now: number, areas: boolean, ownDay?: number[]): TemplateResult {
         const config = this.config!;
         const power = consumer.power;
         const kind = power === null ? "na" : power >= HOT_W ? "hot" : power >= idleBelow(config) ? "active" : "idle";
@@ -1292,6 +1328,8 @@ export class PowerConsumersCard extends LitElement {
         const toggleable = consumer.toggle && switchKnown;
         // On by its switch, or without one that answers by its draw, as the card counts a consumer in use.
         const on = switchKnown ? switchState!.state === "on" : power !== null && power >= idleBelow(config);
+        // Without a state or a reading it isn't known to be off.
+        const off = switchKnown ? switchState!.state === "off" : power !== null && !on;
         const iconState = switchState ?? this.hass!.states[consumer.entity];
         const graphTip = (cells: boolean, max: number) => (event: PointerEvent) => {
             if (event.pointerType === "touch" && event.type === "pointerdown") this.graphTouched = true;
@@ -1308,7 +1346,11 @@ export class PowerConsumersCard extends LitElement {
                       >${day.map((v) => html`<i style="background: ${this.heat(v)}"></i>`)}</span
                   >`
                 : html`${this.spark(day, softMax, graphTip(false, softMax))}<span class="bar"><i style="width: ${width}%"></i></span>`;
-        const icon = html`<ha-state-icon .hass=${this.hass} .stateObj=${iconState} .icon=${consumer.icon}></ha-state-icon>`;
+        const icon = html`<ha-state-icon
+            .hass=${this.hass}
+            .stateObj=${iconState}
+            .icon=${(off && consumer.iconOff) || consumer.icon}
+        ></ha-state-icon>`;
         // With toggles, the round icon is the consumer's power button, coloured by whether it is on, and plain where it
         // can't be turned.
         const button = config.toggles
@@ -1325,7 +1367,7 @@ export class PowerConsumersCard extends LitElement {
             : html`<span class="icon">${icon}</span>`;
         const main = html`<span class="name" title=${consumer.name}>
                 <span class="name-text">${consumer.name}</span>${
-                    consumer.areaName && this.showAreas ? html`<small>${consumer.areaName}</small>` : nothing
+                    consumer.areaName && areas ? html`<small>${consumer.areaName}</small>` : nothing
                 }${power === null ? html`<span class="badge err">${this.text("common.unavailable")}</span>` : nothing}
             </span>
             <span class="power">${power === null ? "–" : this.powerHtml(power)}</span>
@@ -1644,6 +1686,7 @@ export class PowerConsumersCard extends LitElement {
             lookPlot,
             lookTip,
             lookLine,
+            lookSwitch,
             lookDialog,
             lookMessage,
             fadeStyles,
@@ -1967,12 +2010,24 @@ export class PowerConsumersCard extends LitElement {
                 }
                 .panel-name {
                     display: flex;
-                    justify-content: space-between;
-                    gap: 8px;
+                    align-items: center;
+                    gap: 10px;
                     padding-bottom: 6px;
                     font-size: 14px;
                     line-height: 20px;
                     font-weight: 600;
+                }
+                .panel-title {
+                    flex: 1;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                /* The consumers of a group with nothing to be named by, which has no panel. */
+                .loose:not(:first-child),
+                .loose + .panel {
+                    margin-top: 10px;
                 }
                 .panel-value {
                     font-weight: 400;
@@ -2566,6 +2621,12 @@ export class PowerConsumersCard extends LitElement {
             `,
         ];
     }
+}
+
+/** Whether these are groups, each an object whose areas and entities, if any, are lists. */
+function validGroups(groups: unknown): boolean {
+    const list = (value: unknown) => value == null || Array.isArray(value);
+    return Array.isArray(groups) && groups.every((g) => g !== null && typeof g === "object" && list(g.areas) && list(g.entities));
 }
 
 /**

@@ -290,6 +290,120 @@ describe("a row", () => {
     });
 });
 
+describe("the groups", () => {
+    const switched = (state: string) => {
+        const home = hass();
+        const callService = vi.fn(() => Promise.resolve());
+        const heat = { ...power("input_boolean.heat", state), attributes: { friendly_name: "Heating" } };
+        return {
+            home: { ...home, callService, states: { ...home.states, [heat.entity_id]: heat } } as unknown as HomeAssistant,
+            callService,
+        };
+    };
+    const entities = ["sensor.kettle", "sensor.lamp", "sensor.dead"];
+    const panels = (root: ShadowRoot) =>
+        [...root.querySelectorAll(".rows > .panel")].map((p) => [text(p.querySelector(".panel-name")), p.querySelectorAll(".row").length]);
+
+    it("are panels under their titles with their draw, those in no group last", async () => {
+        const root = await card({ entities, groups: [{ name: "Kitchen", entities: ["sensor.kettle", "sensor.lamp"] }] });
+        expect(panels(root)).toEqual([
+            ["Kitchen 1.20 kW", 2],
+            ["Others 0.0 W", 1],
+        ]);
+    });
+
+    it("leave out the draw of one that has every consumer, as the header has it", async () => {
+        expect(panels(await card({ entities, groups: [{ name: "All", entities }] }))).toEqual([["All", 3]]);
+    });
+
+    it("turn their switch, which waits for a state to show", async () => {
+        const groups = [{ entities, switch: "input_boolean.heat" }];
+        const { home, callService } = switched("on");
+        const button = (await card({ entities, groups }, home)).querySelector<HTMLButtonElement>(".look-switch")!;
+        expect([button.getAttribute("aria-checked"), button.title]).toEqual(["true", "Turn Heating on or off"]);
+        button.click();
+        expect(callService).toHaveBeenCalledWith("input_boolean", "toggle", {}, { entity_id: "input_boolean.heat" });
+        const gone = await card({ entities, groups }, switched("unavailable").home);
+        expect(gone.querySelector<HTMLButtonElement>(".look-switch")!.disabled).toBe(true);
+    });
+
+    it("follow the switch's state", async () => {
+        const root = await card({ entities, groups: [{ entities, switch: "input_boolean.heat" }] }, switched("off").home);
+        const element = root.host as PowerConsumersCard;
+        // Only the switch changes, so nothing else makes the card draw itself again.
+        const { states } = element.hass!;
+        const heat = { ...states["input_boolean.heat"]!, state: "on" };
+        element.hass = { ...element.hass!, states: { ...states, [heat.entity_id]: heat } };
+        await element.updateComplete;
+        expect(root.querySelector(".look-switch")!.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("take their own switch along when they change places", async () => {
+        const groups = [
+            { name: "Kitchen", entities: ["sensor.kettle"], switch: "input_boolean.heat" },
+            { name: "Lights", entities: ["sensor.lamp"], switch: "input_boolean.heat" },
+        ];
+        const root = await card({ entities, groups }, switched("on").home);
+        const element = root.host as PowerConsumersCard;
+        const titles = () => [...root.querySelectorAll(".rows > .panel .panel-title")].map((title) => title.textContent);
+        const switchOf = (index: number) => root.querySelectorAll(".rows > .panel")[index]!.querySelector(".look-switch");
+        expect(titles()).toEqual(["Kitchen", "Lights", "Others"]);
+        const kitchen = switchOf(0);
+        const lamp = power("sensor.lamp", "2000");
+        element.hass = { ...element.hass!, states: { ...element.hass!.states, [lamp.entity_id]: lamp } };
+        await element.updateComplete;
+        expect(titles()).toEqual(["Lights", "Kitchen", "Others"]);
+        expect(switchOf(1)).toBe(kitchen);
+    });
+
+    it("tell of a switch that doesn't exist, and don't have its ID as the title", async () => {
+        const root = await card({ entities, groups: [{ entities: ["sensor.lamp"], switch: "input_boolean.gone" }] }, hass());
+        expect(root.querySelector(".look-ids-button")!.getAttribute("aria-label")).toBe("input_boolean.gone");
+        expect([root.querySelector(".look-switch"), root.querySelectorAll(".rows .row").length]).toEqual([null, 3]);
+        expect(text(root.querySelector(".rows"))).not.toContain("input_boolean.gone");
+    });
+
+    it("keep the switch in view when every consumer is folded away, and out of the fold", async () => {
+        const groups = [{ name: "Heat", entities: ["sensor.lamp"], switch: "input_boolean.heat" }];
+        const root = await card({ entities, groups, show: "fold" }, switched("off").home);
+        expect(panels(root)).toEqual([
+            ["Heat 0.0 W", 0],
+            ["Others 1.20 kW", 2],
+        ]);
+        expect(root.querySelectorAll(".look-switch")).toHaveLength(1);
+        expect(root.querySelectorAll(".fold .row")).toHaveLength(1);
+    });
+
+    it("refuse what isn't a list of groups", () => {
+        const element = document.createElement("power-consumers-card") as PowerConsumersCard;
+        for (const groups of [{}, ["Kitchen"], [{ entities: "sensor.kettle" }]]) {
+            expect(() => element.setConfig({ ...config(), groups } as unknown as PowerConsumersCardConfig)).toThrow(
+                translate(browserLanguage(), "common.invalid_configuration"),
+            );
+        }
+        expect(() => element.setConfig(config({ groups: [{}] }))).not.toThrow();
+    });
+});
+
+describe("an icon for off", () => {
+    it("takes the icon's place while the switch is off, or without one while next to nothing is drawn", async () => {
+        const home = hass();
+        const plug = (state: string) =>
+            ({ ...home, states: { ...home.states, "switch.plug": { ...power("switch.plug", state), attributes: {} } } }) as HomeAssistant;
+        const icon = async (item: object, at = home) => {
+            const items = [{ icon: "mdi:radiator", icon_off: "mdi:radiator-off", ...item }] as PowerConsumersCardConfig["entities"];
+            return ((await card({ entities: items }, at)).querySelector("ha-state-icon") as unknown as { icon?: string }).icon;
+        };
+        expect(await icon({ entity: "sensor.kettle", switch: "switch.plug" }, plug("off"))).toBe("mdi:radiator-off");
+        expect(await icon({ entity: "sensor.lamp", switch: "switch.plug" }, plug("on"))).toBe("mdi:radiator");
+        expect(await icon({ entity: "sensor.kettle" })).toBe("mdi:radiator");
+        expect(await icon({ entity: "sensor.lamp" })).toBe("mdi:radiator-off");
+        expect(await icon({ entity: "sensor.lamp", icon_off: undefined })).toBe("mdi:radiator");
+        // Without a reading it isn't known to be off.
+        expect(await icon({ entity: "sensor.dead" })).toBe("mdi:radiator");
+    });
+});
+
 describe("the line's dialog", () => {
     it("is closed when the card leaves the page, so it doesn't come back open", async () => {
         const root = await card({ layout: "line" });

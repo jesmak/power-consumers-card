@@ -5,6 +5,8 @@ export interface ItemConfig {
     entity: string;
     name?: string;
     icon?: string;
+    /** The icon in place of it while the consumer is off, by its switch or else by drawing next to nothing. */
+    icon_off?: string;
     /** The switch or light the row's toggle turns, when the device's own isn't the one or there is none. */
     switch?: string;
     /** False keeps the row's toggle away even when the card shows toggles. */
@@ -21,6 +23,17 @@ export interface ItemConfig {
     chart_max?: number;
     /** The power sensor of the consumer it is measured inside, such as the wall socket a plug sits in, to nest it under that. */
     inside?: string;
+}
+
+/** Consumers shown together under a title, picked from those the card has by their areas or one by one. */
+export interface GroupConfig {
+    /** Its areas' names when left out, or without areas its switch's. */
+    name?: string;
+    areas?: string[];
+    /** Power sensors, which come to this group even when another has their area. */
+    entities?: string[];
+    /** What the switch beside the title turns, such as a helper that all the group's own switches follow. */
+    switch?: string;
 }
 
 type ShowMode = "all" | "top" | "fold" | "none";
@@ -54,6 +67,8 @@ export interface PowerConsumersCardConfig extends SizeConfig {
     idle_below?: number;
     sort?: SortMode;
     row_style?: RowStyle;
+    groups?: GroupConfig[];
+    /** The option before `groups`, read as a group for each area. The editor writes it as such. */
     group_by_area?: boolean;
     toggles?: boolean;
     rooms?: RoomsMode;
