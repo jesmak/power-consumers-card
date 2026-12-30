@@ -57,6 +57,7 @@ import {
 import { formatEnergy, formatHour, formatPower, formatScale, formatSince, hourOfDay, powerParts } from "./format";
 import { browserLanguage, translate } from "./localize/localize";
 import {
+    closeBeside,
     idsInfo,
     lookDialog,
     lookHeader,
@@ -883,7 +884,8 @@ export class PowerConsumersCard extends LitElement {
                 class="look-dialog"
                 aria-label=${title || this.text("common.title")}
                 @close=${this.dialogClosed}
-                @click=${this.dialogClick}
+                @pointerdown=${closeBeside}
+                @click=${closeBeside}
             ></dialog>
             ${this.tipParts()}
         </ha-card>`;
@@ -948,14 +950,6 @@ export class PowerConsumersCard extends LitElement {
         window.removeEventListener("resize", this.place);
         window.removeEventListener("scroll", this.place, true);
     }
-
-    /** A tap on the backdrop, outside the dialog's box, closes it. */
-    private readonly dialogClick = (event: MouseEvent): void => {
-        const dialog = event.currentTarget as HTMLDialogElement;
-        const box = dialog.getBoundingClientRect();
-        const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-        if (event.target === dialog && outside) dialog.close();
-    };
 
     /**
      * The popup over a chart of the last 24 hours: the hour nearest the pointer, what was drawn in it by `lines`, and a
